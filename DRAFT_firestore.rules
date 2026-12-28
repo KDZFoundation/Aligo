@@ -12,120 +12,500 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
     function isSignedIn() { return request.auth != null; }
-    
-    // Demo user bypass for testing environment
-    function isDemo(uid) {
-      return uid == 'demo-user-123';
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
     }
 
     function isOwner(uid) {
-      return (isSignedIn() && request.auth.uid == uid) || isDemo(uid);
+      return isSignedIn() && request.auth.uid == uid;
     }
-    
+
     function isAdmin() {
-      return (isSignedIn() && (
+      return isSignedIn() && (
+        (request.auth.token.email == 'fundacja@d-arka.org' && request.auth.token.email_verified == true) ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
-        (request.auth.token.email == "fundacja@konopiedlaziemi.org" && request.auth.token.email_verified == true)
-      )) || false;
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
     }
 
     // ===============================================================
     // Validation Blueprints
     // ===============================================================
 
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalNonNegNumber(data, key) {
+      return !(key in data) || (data[key] is number && data[key] >= 0);
+    }
+
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'email', 'role', 'profileType', 'organizationName', 'createdAt']) &&
-             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
-             data.email is string && data.email.size() < 100 &&
+             data.keys().hasOnly([
+               'uid', 'email', 'role', 'profileType', 'verificationStatus', 'verifiedAt',
+               'nip', 'organizationName',
+               'street', 'houseNumber', 'postalCode', 'city', 'county', 'voivodeship',
+               'firstName', 'lastName', 'phone',
+               'completedProjectsCount', 'ongoingProjectsCount', 'platformProjectsCount',
+               'foundationDate', 'socialActivityStartDate', 'industry',
+               'communicatorConsent', 'badges', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.uid) &&
+             data.email is string && data.email.size() > 0 && data.email.size() <= 150 &&
              data.role in ['ngo', 'business', 'admin'] &&
              data.profileType in ['basic', 'extended'] &&
-             data.organizationName is string && data.organizationName.size() < 200 &&
-             data.createdAt is timestamp;
+             (!('verificationStatus' in data) || data.verificationStatus in ['unverified', 'pending', 'verified', 'rejected']) &&
+             (!('verifiedAt' in data) || data.verifiedAt is timestamp) &&
+             data.organizationName is string && data.organizationName.size() <= 200 &&
+             isValidOptionalString(data, 'nip', 20) &&
+             isValidOptionalString(data, 'street', 150) &&
+             isValidOptionalString(data, 'houseNumber', 30) &&
+             isValidOptionalString(data, 'postalCode', 20) &&
+             isValidOptionalString(data, 'city', 100) &&
+             isValidOptionalString(data, 'county', 100) &&
+             isValidOptionalString(data, 'voivodeship', 100) &&
+             isValidOptionalString(data, 'firstName', 100) &&
+             isValidOptionalString(data, 'lastName', 100) &&
+             isValidOptionalString(data, 'phone', 30) &&
+             isValidOptionalString(data, 'foundationDate', 30) &&
+             isValidOptionalString(data, 'socialActivityStartDate', 30) &&
+             isValidOptionalNonNegNumber(data, 'completedProjectsCount') &&
+             isValidOptionalNonNegNumber(data, 'ongoingProjectsCount') &&
+             isValidOptionalNonNegNumber(data, 'platformProjectsCount') &&
+             (!('industry' in data) || (data.industry is list && data.industry.size() <= 20 && (data.industry.size() == 0 || data.industry[0] is string))) &&
+             (!('communicatorConsent' in data) || data.communicatorConsent is bool) &&
+             (!('badges' in data) || (data.badges is list && data.badges.size() <= 30)) &&
+             data.createdAt is timestamp &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidOrganization(data) {
+      return data.keys().hasAll(['uid', 'role', 'organizationName', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'uid', 'role', 'verificationStatus', 'verifiedAt',
+               'organizationName', 'nip', 'street', 'houseNumber',
+               'postalCode', 'city', 'firstName', 'lastName',
+               'foundationDate', 'socialActivityStartDate', 'industry', 'updatedAt'
+             ]) &&
+             isValidId(data.uid) &&
+             data.role in ['ngo', 'business', 'admin'] &&
+             (!('verificationStatus' in data) || data.verificationStatus in ['unverified', 'pending', 'verified', 'rejected']) &&
+             (!('verifiedAt' in data) || data.verifiedAt is timestamp) &&
+             data.organizationName is string && data.organizationName.size() <= 200 &&
+             isValidOptionalString(data, 'nip', 20) &&
+             isValidOptionalString(data, 'street', 150) &&
+             isValidOptionalString(data, 'houseNumber', 30) &&
+             isValidOptionalString(data, 'postalCode', 20) &&
+             isValidOptionalString(data, 'city', 100) &&
+             isValidOptionalString(data, 'firstName', 100) &&
+             isValidOptionalString(data, 'lastName', 100) &&
+             isValidOptionalString(data, 'foundationDate', 30) &&
+             isValidOptionalString(data, 'socialActivityStartDate', 30) &&
+             (!('industry' in data) || (data.industry is list && data.industry.size() <= 20 && (data.industry.size() == 0 || data.industry[0] is string))) &&
+             data.updatedAt is timestamp;
     }
 
     function isValidProject(data) {
-      return data.keys().hasAll(['title', 'assumptions', 'effect', 'deadline', 'status', 'ownerId', 'ownerName', 'createdAt']) &&
-             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
-             data.assumptions is string && data.assumptions.size() < 5000 &&
-             data.effect is string && data.effect.size() < 5000 &&
-             data.deadline is timestamp &&
+      return data.keys().hasAll(['title', 'assumptions', 'effect', 'deadline', 'status', 'ownerId', 'ownerName', 'interestedBusinesses', 'confirmedBusinesses', 'createdAt']) &&
+             data.keys().hasOnly([
+               'title', 'titleEn', 'assumptions', 'assumptionsEn', 'effect', 'effectEn',
+               'deadline', 'status', 'category', 'categoryEn', 'contributionValue',
+               'imageUrl', 'ownerId', 'ownerName', 'interestedBusinesses',
+               'confirmedBusinesses', 'contractGenerated', 'contractDate',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             isValidOptionalString(data, 'titleEn', 200) &&
+             data.assumptions is string && data.assumptions.size() > 0 && data.assumptions.size() <= 5000 &&
+             isValidOptionalString(data, 'assumptionsEn', 5000) &&
+             data.effect is string && data.effect.size() > 0 && data.effect.size() <= 5000 &&
+             isValidOptionalString(data, 'effectEn', 5000) &&
+             data.deadline is string && data.deadline.size() > 0 && data.deadline.size() <= 30 &&
              data.status in ['planned', 'in-progress', 'completed'] &&
-             data.ownerId is string && data.ownerId.size() > 0 &&
-             data.ownerName is string &&
-             data.createdAt is timestamp;
+             (!('category' in data) || data.category in ['Edukacja', 'Ekologia', 'Pomoc Społeczna', 'Kultura', 'Zdrowie', 'Inne']) &&
+             isValidOptionalString(data, 'categoryEn', 50) &&
+             isValidOptionalNonNegNumber(data, 'contributionValue') &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500 && (data.imageUrl == '' || data.imageUrl.matches('^https?://.*')))) &&
+             isValidId(data.ownerId) &&
+             data.ownerName is string && data.ownerName.size() > 0 && data.ownerName.size() <= 200 &&
+             data.interestedBusinesses is list && data.interestedBusinesses.size() <= 100 && (data.interestedBusinesses.size() == 0 || data.interestedBusinesses[0] is string) &&
+             data.confirmedBusinesses is list && data.confirmedBusinesses.size() <= 100 && (data.confirmedBusinesses.size() == 0 || data.confirmedBusinesses[0] is string) &&
+             (!('contractGenerated' in data) || data.contractGenerated is bool) &&
+             (!('contractDate' in data) || data.contractDate is timestamp) &&
+             data.createdAt is timestamp &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidMessage(data) {
       return data.keys().hasAll(['projectId', 'senderId', 'senderName', 'text', 'createdAt']) &&
-             data.projectId is string &&
-             data.senderId is string &&
-             data.senderName is string &&
-             data.text is string && data.text.size() < 2000 &&
+             data.keys().hasOnly(['projectId', 'senderId', 'senderName', 'text', 'createdAt']) &&
+             isValidId(data.projectId) &&
+             isValidId(data.senderId) &&
+             data.senderName is string && data.senderName.size() > 0 && data.senderName.size() <= 200 &&
+             data.text is string && data.text.size() > 0 && data.text.size() <= 2000 &&
              data.createdAt is timestamp;
     }
 
-    // ===============================================================
-    // Resources
-    // ===============================================================
-
-    match /users/{userId} {
-      // Allow reading any profile to facilitate NGO-Business discovery
-      allow read: if true;
-      
-      allow create: if isOwner(userId) && isValidUser(incoming()) && incoming().createdAt == request.time;
-      
-      allow update: if (isOwner(userId) || isAdmin()) && isValidUser(incoming()) && (
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'organizationName', 'role', 'profileType', 'nip', 'street', 'buildingNumber', 'zipCode', 'city',
-          'county', 'voivodeship', 'contactFirstName', 'contactLastName', 'contactEmail', 'contactPhone',
-          'completedProjectsCount', 'ongoingProjectsCount', 'platformProjectsCount', 'creationYear',
-          'industries', 'communicatorConsent', 'badges', 'updatedAt'
-        ])
-      );
-      
-      allow delete: if isAdmin();
+    function isValidProjectOffer(data) {
+      return data.keys().hasAll(['projectId', 'businessId', 'businessName', 'amount', 'supportType', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['projectId', 'businessId', 'businessName', 'amount', 'supportType', 'note', 'createdAt', 'updatedAt']) &&
+             isValidId(data.projectId) &&
+             isValidId(data.businessId) &&
+             data.businessName is string && data.businessName.size() > 0 && data.businessName.size() <= 200 &&
+             data.amount is number && data.amount >= 0 &&
+             data.supportType in ['financial', 'in-kind', 'volunteering', 'mixed'] &&
+             isValidOptionalString(data, 'note', 1000) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
     }
 
-    match /projects/{projectId} {
-      allow read: if true;
-      
-      allow create: if isOwner(incoming().ownerId) && isValidProject(incoming()) && incoming().createdAt == request.time;
-      
-      allow update: if (isOwner(existing().ownerId) || isAdmin() || (isSignedIn() && request.auth.uid in incoming().interestedBusinesses) || (isSignedIn() && request.auth.uid in incoming().confirmedBusinesses)) && isValidProject(incoming()) && (
-        // Owner actions: manage project
-        (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'assumptions', 'effect', 'deadline', 'status', 'category', 'contributionValue', 'imageUrl', 'interestedBusinesses', 'confirmedBusinesses', 'updatedAt'])) ||
-        // Business actions: register interest/confirmation
-        (isSignedIn() && incoming().diff(existing()).affectedKeys().hasOnly(['interestedBusinesses', 'confirmedBusinesses', 'updatedAt'])) ||
-        isAdmin()
-      );
-      
-      allow delete: if isOwner(existing().ownerId) || isAdmin();
+    function isValidProjectContract(data) {
+      return data.keys().hasAll(['projectId', 'ngoId', 'ngoName', 'businessId', 'businessName', 'amount', 'title', 'generatedBy', 'language', 'createdAt']) &&
+             data.keys().hasOnly(['projectId', 'ngoId', 'ngoName', 'businessId', 'businessName', 'amount', 'title', 'generatedBy', 'language', 'createdAt']) &&
+             isValidId(data.projectId) &&
+             isValidId(data.ngoId) &&
+             data.ngoName is string && data.ngoName.size() > 0 && data.ngoName.size() <= 200 &&
+             isValidId(data.businessId) &&
+             data.businessName is string && data.businessName.size() > 0 && data.businessName.size() <= 200 &&
+             data.amount is number && data.amount >= 0 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             isValidId(data.generatedBy) &&
+             data.language in ['pl', 'en'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidContactInquiry(data) {
+      return data.keys().hasAll(['name', 'email', 'message', 'status', 'createdAt']) &&
+             data.keys().hasOnly(['name', 'email', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 120 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+             isValidOptionalString(data, 'subject', 200) &&
+             data.message is string && data.message.size() > 0 && data.message.size() <= 3000 &&
+             data.status in ['new', 'resolved'] &&
+             data.createdAt is timestamp &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipientId', 'actorId', 'actorName', 'type', 'messagePl', 'messageEn', 'read', 'createdAt']) &&
+             data.keys().hasOnly(['recipientId', 'actorId', 'actorName', 'type', 'projectId', 'projectTitle', 'messagePl', 'messageEn', 'read', 'createdAt']) &&
+             isValidId(data.recipientId) &&
+             isValidId(data.actorId) &&
+             data.actorName is string && data.actorName.size() > 0 && data.actorName.size() <= 200 &&
+             data.type in ['interest_expressed', 'interest_withdrawn', 'partnership_confirmed', 'status_changed', 'contract_saved', 'verification_updated'] &&
+             isValidOptionalString(data, 'projectId', 128) &&
+             isValidOptionalString(data, 'projectTitle', 200) &&
+             data.messagePl is string && data.messagePl.size() > 0 && data.messagePl.size() <= 500 &&
+             data.messageEn is string && data.messageEn.size() > 0 && data.messageEn.size() <= 500 &&
+             data.read is bool &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidAdminAuditChecklist(data) {
+      return data.keys().hasAll(['checkedIds', 'updatedBy', 'updatedAt']) &&
+             data.keys().hasOnly(['checkedIds', 'lastAuditScore', 'notes', 'updatedBy', 'updatedAt']) &&
+             data.checkedIds is list && data.checkedIds.size() <= 50 && (data.checkedIds.size() == 0 || data.checkedIds[0] is string) &&
+             (!('lastAuditScore' in data) || (data.lastAuditScore is number && data.lastAuditScore >= 0 && data.lastAuditScore <= 100)) &&
+             isValidOptionalString(data, 'notes', 2000) &&
+             isValidId(data.updatedBy) &&
+             data.updatedAt is timestamp;
+    }
+
+    function isProjectOwner(projectId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
     }
 
     function isProjectParticipant(projectId) {
-      let prod = get(/databases/$(database)/documents/projects/$(projectId)).data;
-      return isOwner(prod.ownerId) || 
-             (isSignedIn() && (request.auth.uid in prod.interestedBusinesses || request.auth.uid in prod.confirmedBusinesses)) ||
-             (isDemo('demo-user-123') && ('demo-user-123' in prod.interestedBusinesses || 'demo-user-123' in prod.confirmedBusinesses)) ||
-             isAdmin();
+      let proj = get(/databases/$(database)/documents/projects/$(projectId)).data;
+      return isSignedIn() && (
+        proj.ownerId == request.auth.uid ||
+        request.auth.uid in proj.interestedBusinesses ||
+        request.auth.uid in proj.confirmedBusinesses
+      );
     }
 
-    match /messages/{messageId} {
-      allow read: if isProjectParticipant(resource.data.projectId);
-      
-      allow create: if isOwner(incoming().senderId) && 
-                    isValidMessage(incoming()) && 
+    function isSelfInterestToggle() {
+      let added = incoming().interestedBusinesses.removeAll(existing().interestedBusinesses);
+      let removed = existing().interestedBusinesses.removeAll(incoming().interestedBusinesses);
+      return (added.size() == 1 && removed.size() == 0 && added[0] == request.auth.uid) ||
+             (removed.size() == 1 && added.size() == 0 && removed[0] == request.auth.uid);
+    }
+
+    function isNonAdminVerificationAllowed() {
+      return (!('verificationStatus' in incoming()) || incoming().verificationStatus in ['unverified', 'pending']) &&
+             !('verifiedAt' in incoming());
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // PII isolated strictly to owner or verified admin
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+                    isValidId(userId) &&
+                    isOwner(userId) &&
+                    isValidUser(incoming()) &&
+                    incoming().uid == userId &&
+                    (incoming().role in ['ngo', 'business'] || (isAdmin() && incoming().role == 'admin')) &&
+                    (isAdmin() || isNonAdminVerificationAllowed()) &&
+                    incoming().createdAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+                    isValidId(userId) &&
+                    (isOwner(userId) || isAdmin()) &&
+                    isValidUser(incoming()) &&
+                    incoming().uid == existing().uid &&
+                    (('createdAt' in existing() && existing().createdAt is timestamp && incoming().createdAt == existing().createdAt) ||
+                     ((!('createdAt' in existing()) || !(existing().createdAt is timestamp)) && incoming().createdAt == request.time)) &&
+                    incoming().updatedAt == request.time && (
+                      isAdmin() || (
+                        incoming().role in ['ngo', 'business'] &&
+                        (!('verificationStatus' in incoming()) || incoming().verificationStatus in ['unverified', 'pending'] || (('verificationStatus' in existing()) && incoming().verificationStatus == existing().verificationStatus)) &&
+                        (!('verifiedAt' in incoming()) || (('verifiedAt' in existing()) && incoming().verifiedAt == existing().verifiedAt)) &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'email', 'role', 'profileType', 'verificationStatus', 'nip', 'organizationName',
+                          'street', 'houseNumber', 'postalCode', 'city', 'county', 'voivodeship',
+                          'firstName', 'lastName', 'phone',
+                          'completedProjectsCount', 'ongoingProjectsCount', 'platformProjectsCount',
+                          'foundationDate', 'socialActivityStartDate', 'industry',
+                          'communicatorConsent', 'badges', 'updatedAt'
+                        ])
+                      )
+                    );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /organizations/{orgId} {
+      // Partner-visible organization card without personal email/phone PII
+      allow get: if isSignedIn() && isValidId(orgId);
+      allow list: if isSignedIn() && (resource.data.role in ['ngo', 'business'] || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+                    isValidId(orgId) &&
+                    (isOwner(orgId) || isAdmin()) &&
+                    isValidOrganization(incoming()) &&
+                    incoming().uid == orgId &&
+                    (incoming().role in ['ngo', 'business'] || (isAdmin() && incoming().role == 'admin')) &&
+                    (isAdmin() || isNonAdminVerificationAllowed()) &&
+                    incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+                    isValidId(orgId) &&
+                    (isOwner(orgId) || isAdmin()) &&
+                    isValidOrganization(incoming()) &&
+                    incoming().uid == existing().uid &&
+                    incoming().updatedAt == request.time && (
+                      isAdmin() || (
+                        incoming().role in ['ngo', 'business'] &&
+                        (!('verificationStatus' in incoming()) || incoming().verificationStatus in ['unverified', 'pending'] || (('verificationStatus' in existing()) && incoming().verificationStatus == existing().verificationStatus)) &&
+                        (!('verifiedAt' in incoming()) || (('verifiedAt' in existing()) && incoming().verifiedAt == existing().verifiedAt)) &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'role', 'verificationStatus', 'organizationName', 'nip',
+                          'street', 'houseNumber', 'postalCode', 'city',
+                          'firstName', 'lastName', 'foundationDate',
+                          'socialActivityStartDate', 'industry', 'updatedAt'
+                        ])
+                      )
+                    );
+
+      allow delete: if isValidId(orgId) && isAdmin();
+    }
+
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId);
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.ownerId == request.auth.uid ||
+        request.auth.uid in resource.data.interestedBusinesses ||
+        request.auth.uid in resource.data.confirmedBusinesses ||
+        resource.data.status in ['planned', 'in-progress', 'completed']
+      );
+
+      allow create: if isVerifiedUser() &&
+                    isValidId(projectId) &&
+                    isValidProject(incoming()) &&
+                    incoming().ownerId == request.auth.uid &&
+                    incoming().status == 'planned' &&
+                    incoming().createdAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+                    isValidId(projectId) &&
+                    isValidProject(incoming()) &&
+                    incoming().ownerId == existing().ownerId &&
+                    (('createdAt' in existing() && existing().createdAt is timestamp && incoming().createdAt == existing().createdAt) ||
+                     ((!('createdAt' in existing()) || !(existing().createdAt is timestamp)) && incoming().createdAt == request.time)) &&
+                    incoming().updatedAt == request.time && (
+                      isAdmin() ||
+                      // Tier 1: Project Owner updates (locked once completed except saving contract history flag)
+                      (
+                        isOwner(existing().ownerId) &&
+                        existing().status != 'completed' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'title', 'titleEn', 'assumptions', 'assumptionsEn', 'effect', 'effectEn',
+                          'deadline', 'status', 'category', 'categoryEn', 'contributionValue',
+                          'imageUrl', 'interestedBusinesses', 'confirmedBusinesses',
+                          'contractGenerated', 'contractDate', 'updatedAt'
+                        ])
+                      ) ||
+                      // Tier 1b: Confirmed partner or owner marking contract generated
+                      (
+                        (isOwner(existing().ownerId) || request.auth.uid in existing().confirmedBusinesses) &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['contractGenerated', 'contractDate', 'updatedAt']) &&
+                        incoming().contractGenerated == true &&
+                        incoming().contractDate == request.time
+                      ) ||
+                      // Tier 2: Business partner toggles their own interest (express or withdraw)
+                      (
+                        existing().status in ['planned', 'in-progress'] &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['interestedBusinesses', 'updatedAt']) &&
+                        isSelfInterestToggle()
+                      )
+                    );
+
+      allow delete: if isVerifiedUser() && isValidId(projectId) && (isOwner(existing().ownerId) || isAdmin());
+
+      // Master-gated project chat subcollection
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(messageId) && (isProjectParticipant(projectId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.senderId == request.auth.uid || isProjectParticipant(projectId) || isAdmin());
+
+        allow create: if isVerifiedUser() &&
+                      isValidId(projectId) &&
+                      isValidId(messageId) &&
+                      exists(/databases/$(database)/documents/projects/$(projectId)) &&
+                      isValidMessage(incoming()) &&
+                      incoming().projectId == projectId &&
+                      incoming().senderId == request.auth.uid &&
+                      incoming().createdAt == request.time &&
+                      (isProjectParticipant(projectId) || isAdmin());
+
+        allow update, delete: if false;
+      }
+
+      // Business funding/support offers subcollection
+      match /offers/{businessId} {
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(businessId) && (isAdmin() || isOwner(businessId) || isProjectOwner(projectId));
+        allow list: if isSignedIn() && (isAdmin() || resource.data.businessId == request.auth.uid || isProjectOwner(projectId));
+
+        allow create: if isVerifiedUser() &&
+                      isValidId(projectId) &&
+                      isValidId(businessId) &&
+                      isOwner(businessId) &&
+                      exists(/databases/$(database)/documents/projects/$(projectId)) &&
+                      isValidProjectOffer(incoming()) &&
+                      incoming().projectId == projectId &&
+                      incoming().businessId == request.auth.uid &&
+                      incoming().createdAt == request.time &&
+                      incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+                      isValidId(projectId) &&
+                      isValidId(businessId) &&
+                      (isOwner(businessId) || isAdmin()) &&
+                      isValidProjectOffer(incoming()) &&
+                      incoming().projectId == existing().projectId &&
+                      incoming().businessId == existing().businessId &&
+                      incoming().createdAt == existing().createdAt &&
+                      incoming().updatedAt == request.time;
+
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(businessId) && (isOwner(businessId) || isAdmin());
+      }
+
+      // Saved contract history subcollection
+      match /contracts/{contractId} {
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(contractId) && (isProjectParticipant(projectId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ngoId == request.auth.uid || resource.data.businessId == request.auth.uid || isProjectParticipant(projectId) || isAdmin());
+
+        allow create: if isVerifiedUser() &&
+                      isValidId(projectId) &&
+                      isValidId(contractId) &&
+                      exists(/databases/$(database)/documents/projects/$(projectId)) &&
+                      isValidProjectContract(incoming()) &&
+                      incoming().projectId == projectId &&
+                      incoming().generatedBy == request.auth.uid &&
+                      incoming().createdAt == request.time &&
+                      (isProjectParticipant(projectId) || isAdmin());
+
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(contractId) && isAdmin();
+      }
+    }
+
+    // Contact form inquiries (create by visitor, managed by admin)
+    match /contactInquiries/{inquiryId} {
+      allow get: if isAdmin() && isValidId(inquiryId);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(inquiryId) &&
+                    isValidContactInquiry(incoming()) &&
+                    incoming().status == 'new' &&
                     incoming().createdAt == request.time &&
-                    isProjectParticipant(incoming().projectId);
-      
-      allow update, delete: if false; // Messages are immutable
+                    !('updatedAt' in incoming());
+
+      allow update: if isAdmin() &&
+                    isValidId(inquiryId) &&
+                    isValidContactInquiry(incoming()) &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+
+    // In-app partnership and verification notifications
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (isOwner(existing().recipientId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.recipientId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+                    isValidId(notificationId) &&
+                    isValidNotification(incoming()) &&
+                    incoming().actorId == request.auth.uid &&
+                    incoming().read == false &&
+                    incoming().createdAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+                    isValidId(notificationId) &&
+                    (isOwner(existing().recipientId) || isAdmin()) &&
+                    isValidNotification(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
+                    incoming().read is bool;
+
+      allow delete: if isVerifiedUser() && isValidId(notificationId) && (isOwner(existing().recipientId) || isAdmin());
+    }
+
+    // Admin-only pre-launch audit and production readiness checklist
+    match /adminConfig/{configId} {
+      allow get: if isVerifiedUser() && isAdmin() && isValidId(configId);
+      allow list: if isVerifiedUser() && isAdmin();
+
+      allow create: if isVerifiedUser() &&
+                    isAdmin() &&
+                    isValidId(configId) &&
+                    isValidAdminAuditChecklist(incoming()) &&
+                    incoming().updatedBy == request.auth.uid &&
+                    incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+                    isAdmin() &&
+                    isValidId(configId) &&
+                    isValidAdminAuditChecklist(incoming()) &&
+                    incoming().updatedBy == request.auth.uid &&
+                    incoming().updatedAt == request.time;
+
+      allow delete: if isVerifiedUser() && isAdmin() && isValidId(configId);
     }
   }
 }

@@ -1,0 +1,50 @@
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { db } from '../firebase';
+import { NotificationType } from '../types';
+
+export interface CreateNotificationInput {
+  recipientId: string;
+  actorId: string;
+  actorName: string;
+  type: NotificationType;
+  projectId?: string;
+  projectTitle?: string;
+  messagePl: string;
+  messageEn: string;
+}
+
+const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+
+export async function createNotification(input: CreateNotificationInput): Promise<void> {
+  if (!input.recipientId || !input.actorId || input.recipientId === input.actorId) {
+    return;
+  }
+  if (!VALID_ID_REGEX.test(input.recipientId) || !VALID_ID_REGEX.test(input.actorId)) {
+    return;
+  }
+
+  const payload: Record<string, any> = {
+    recipientId: input.recipientId,
+    actorId: input.actorId,
+    actorName: (input.actorName || 'Aligo User').trim().slice(0, 200),
+    type: input.type,
+    messagePl: input.messagePl.trim().slice(0, 500),
+    messageEn: input.messageEn.trim().slice(0, 500),
+    read: false,
+    createdAt: serverTimestamp(),
+  };
+
+  if (input.projectId && VALID_ID_REGEX.test(input.projectId)) {
+    payload.projectId = input.projectId;
+  }
+  if (input.projectTitle && input.projectTitle.trim()) {
+    payload.projectTitle = input.projectTitle.trim().slice(0, 200);
+  }
+
+  try {
+    await addDoc(collection(db, 'notifications'), payload);
+  } catch (err) {
+    // Notifications are non-blocking side effects; log silently if recipient or network rejects
+    console.warn('Notification dispatch skipped:', err);
+  }
+}

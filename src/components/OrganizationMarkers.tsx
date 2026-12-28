@@ -26,7 +26,11 @@ export default function OrganizationMarkers({ profile }: OrganizationMarkersProp
         </div>
       ))}
       <div className="bg-slate-200 text-slate-600 text-xs font-bold px-2 h-6 rounded-full flex items-center justify-center">
-        {profile.role === 'ngo' ? (profile.foundationDate || 'NGO') : (profile.socialActivityStartDate || t('role.business', 'Biznes', 'Business'))}
+        {profile.role === 'admin'
+          ? 'Admin'
+          : profile.role === 'ngo'
+          ? profile.foundationDate || 'NGO'
+          : profile.socialActivityStartDate || t('role.business', 'Biznes', 'Business')}
       </div>
     </div>
   );

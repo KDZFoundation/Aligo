@@ -2,84 +2,221 @@
   "entities": {
     "User": {
       "title": "User",
-      "description": "Represents an NGO or Business registered on the platform.",
+      "description": "Represents private account and contact profile for an NGO, Business, or Admin on Aligo.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "description": "Firebase Auth UID" },
-        "email": { "type": "string", "format": "email" },
+        "uid": { "type": "string", "description": "Firebase Auth UID", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
         "role": { "type": "string", "enum": ["ngo", "business", "admin"] },
         "profileType": { "type": "string", "enum": ["basic", "extended"] },
-        "nip": { "type": "string" },
-        "organizationName": { "type": "string" },
-        "street": { "type": "string" },
-        "buildingNumber": { "type": "string" },
-        "zipCode": { "type": "string" },
-        "city": { "type": "string" },
-        "county": { "type": "string" },
-        "voivodeship": { "type": "string" },
-        "contactFirstName": { "type": "string" },
-        "contactLastName": { "type": "string" },
-        "contactEmail": { "type": "string", "format": "email" },
-        "contactPhone": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "verified", "rejected"] },
+        "verifiedAt": { "type": "timestamp" },
+        "nip": { "type": "string", "maxLength": 20 },
+        "organizationName": { "type": "string", "maxLength": 200 },
+        "street": { "type": "string", "maxLength": 150 },
+        "houseNumber": { "type": "string", "maxLength": 30 },
+        "postalCode": { "type": "string", "maxLength": 20 },
+        "city": { "type": "string", "maxLength": 100 },
+        "county": { "type": "string", "maxLength": 100 },
+        "voivodeship": { "type": "string", "maxLength": 100 },
+        "firstName": { "type": "string", "maxLength": 100 },
+        "lastName": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
         "completedProjectsCount": { "type": "number" },
         "ongoingProjectsCount": { "type": "number" },
         "platformProjectsCount": { "type": "number" },
-        "creationYear": { "type": "number" },
-        "industries": { "type": "array", "items": { "type": "string" } },
+        "foundationDate": { "type": "string", "maxLength": 30 },
+        "socialActivityStartDate": { "type": "string", "maxLength": 30 },
+        "industry": { "type": "array", "items": { "type": "string" } },
         "communicatorConsent": { "type": "boolean" },
-        "badges": { "type": "array", "items": { "type": "string" } },
-        "createdAt": { "type": "timestamp" }
+        "badges": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
       },
-      "required": ["uid", "email", "role", "profileType", "nip", "organizationName", "createdAt"]
+      "required": ["uid", "email", "role", "profileType", "organizationName", "createdAt"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Public/partner-visible organization card for NGO-Business discovery and contract generation without personal PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["ngo", "business", "admin"] },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "verified", "rejected"] },
+        "verifiedAt": { "type": "timestamp" },
+        "organizationName": { "type": "string", "maxLength": 200 },
+        "nip": { "type": "string", "maxLength": 20 },
+        "street": { "type": "string", "maxLength": 150 },
+        "houseNumber": { "type": "string", "maxLength": 30 },
+        "postalCode": { "type": "string", "maxLength": 20 },
+        "city": { "type": "string", "maxLength": 100 },
+        "firstName": { "type": "string", "maxLength": 100 },
+        "lastName": { "type": "string", "maxLength": 100 },
+        "foundationDate": { "type": "string", "maxLength": 30 },
+        "socialActivityStartDate": { "type": "string", "maxLength": 30 },
+        "industry": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["uid", "role", "organizationName", "updatedAt"]
     },
     "Project": {
       "title": "Project",
       "description": "A social project created by an NGO.",
       "type": "object",
       "properties": {
-        "title": { "type": "string" },
-        "assumptions": { "type": "string" },
-        "effect": { "type": "string" },
-        "deadline": { "type": "timestamp" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "assumptions": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "assumptionsEn": { "type": "string", "maxLength": 5000 },
+        "effect": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "effectEn": { "type": "string", "maxLength": 5000 },
+        "deadline": { "type": "string", "maxLength": 30 },
         "status": { "type": "string", "enum": ["planned", "in-progress", "completed"] },
-        "category": { "type": "string" },
+        "category": { "type": "string", "enum": ["Edukacja", "Ekologia", "Pomoc Społeczna", "Kultura", "Zdrowie", "Inne"] },
+        "categoryEn": { "type": "string", "maxLength": 50 },
         "contributionValue": { "type": "number" },
-        "imageUrl": { "type": "string" },
-        "ownerName": { "type": "string" },
-        "ownerId": { "type": "string", "$ref": "User" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "ownerName": { "type": "string", "maxLength": 200 },
+        "ownerId": { "type": "string", "$ref": "User", "maxLength": 128 },
         "interestedBusinesses": { "type": "array", "items": { "type": "string" } },
         "confirmedBusinesses": { "type": "array", "items": { "type": "string" } },
+        "contractGenerated": { "type": "boolean" },
+        "contractDate": { "type": "timestamp" },
         "createdAt": { "type": "timestamp" },
         "updatedAt": { "type": "timestamp" }
       },
-      "required": ["title", "assumptions", "effect", "deadline", "status", "ownerId", "ownerName", "createdAt"]
+      "required": ["title", "assumptions", "effect", "deadline", "status", "ownerId", "ownerName", "interestedBusinesses", "confirmedBusinesses", "createdAt"]
     },
     "Message": {
       "title": "Message",
-      "description": "Chat message between project participants.",
+      "description": "Chat message between project participants inside a project subcollection.",
       "type": "object",
       "properties": {
-        "projectId": { "type": "string" },
-        "senderId": { "type": "string" },
-        "senderName": { "type": "string" },
-        "text": { "type": "string" },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 200 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
         "createdAt": { "type": "timestamp" }
       },
       "required": ["projectId", "senderId", "senderName", "text", "createdAt"]
+    },
+    "ProjectOffer": {
+      "title": "ProjectOffer",
+      "description": "Funding or support pledge submitted by an interested business partner for a project.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 200 },
+        "amount": { "type": "number" },
+        "supportType": { "type": "string", "enum": ["financial", "in-kind", "volunteering", "mixed"] },
+        "note": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["projectId", "businessId", "businessName", "amount", "supportType", "createdAt", "updatedAt"]
+    },
+    "ProjectContract": {
+      "title": "ProjectContract",
+      "description": "Saved partnership cooperation agreement history record for a project.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128 },
+        "ngoId": { "type": "string", "maxLength": 128 },
+        "ngoName": { "type": "string", "maxLength": 200 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 200 },
+        "amount": { "type": "number" },
+        "title": { "type": "string", "maxLength": 200 },
+        "generatedBy": { "type": "string", "maxLength": 128 },
+        "language": { "type": "string", "enum": ["pl", "en"] },
+        "createdAt": { "type": "timestamp" }
+      },
+      "required": ["projectId", "ngoId", "ngoName", "businessId", "businessName", "amount", "title", "generatedBy", "language", "createdAt"]
+    },
+    "ContactInquiry": {
+      "title": "ContactInquiry",
+      "description": "Contact form inquiry persisted for platform administrator review.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["new", "resolved"] },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["name", "email", "message", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app partnership and verification activity notification.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "maxLength": 128 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 200 },
+        "type": { "type": "string", "enum": ["interest_expressed", "interest_withdrawn", "partnership_confirmed", "status_changed", "contract_saved", "verification_updated"] },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "projectTitle": { "type": "string", "maxLength": 200 },
+        "messagePl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "messageEn": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "timestamp" }
+      },
+      "required": ["recipientId", "actorId", "actorName", "type", "messagePl", "messageEn", "read", "createdAt"]
+    },
+    "AdminAuditChecklist": {
+      "title": "AdminAuditChecklist",
+      "description": "Persisted admin pre-launch production readiness checklist and audit notes.",
+      "type": "object",
+      "properties": {
+        "checkedIds": { "type": "array", "items": { "type": "string" } },
+        "lastAuditScore": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["checkedIds", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": "User",
-      "description": "Collection of all registered users (NGOs and Businesses)."
+      "description": "Private user account documents (PII restricted to owner/admin)."
+    },
+    "/organizations/{orgId}": {
+      "schema": "Organization",
+      "description": "Partner-visible organization profiles without personal email/phone PII."
     },
     "/projects/{projectId}": {
       "schema": "Project",
       "description": "Collection of all social projects."
     },
-    "/messages/{messageId}": {
+    "/projects/{projectId}/messages/{messageId}": {
       "schema": "Message",
-      "description": "All chat messages."
+      "description": "Project chat messages scoped under each project."
+    },
+    "/projects/{projectId}/offers/{businessId}": {
+      "schema": "ProjectOffer",
+      "description": "Funding and support offers submitted by business partners."
+    },
+    "/projects/{projectId}/contracts/{contractId}": {
+      "schema": "ProjectContract",
+      "description": "Saved partnership agreement history records."
+    },
+    "/contactInquiries/{inquiryId}": {
+      "schema": "ContactInquiry",
+      "description": "Submitted contact inquiries visible to administrators."
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User-targeted partnership and verification activity alerts."
+    },
+    "/adminConfig/{configId}": {
+      "schema": "AdminAuditChecklist",
+      "description": "Admin-only production readiness checklist and pre-launch audit configuration."
     }
   }
 }

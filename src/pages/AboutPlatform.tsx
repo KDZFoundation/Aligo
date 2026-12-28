@@ -1,4 +1,4 @@
-import React from 'react';
+import CSRCalculator from '../components/CSRCalculator';
 import { motion } from 'motion/react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { 
@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 export default function AboutPlatform() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const fadeIn = {
     initial: { opacity: 0, y: 20 },
@@ -96,7 +96,9 @@ export default function AboutPlatform() {
           <div className="text-center mb-16">
             <h2 className="text-3xl font-bold text-slate-900 mb-4">{t('about_platform.gamification_tab', 'System Odznak i Grywalizacji')}</h2>
             <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-              Budujemy zaufanie poprzez transparentny system wskaźników i odznak, które wyróżniają najbardziej zaangażowane podmioty.
+              {language === 'en'
+                ? 'We build trust through a transparent system of activity metrics and badges recognizing the most engaged organizations.'
+                : 'Budujemy zaufanie poprzez transparentny system wskaźników i odznak, które wyróżniają najbardziej zaangażowane podmioty.'}
             </p>
           </div>
 
@@ -107,9 +109,15 @@ export default function AboutPlatform() {
                 <div className="bg-blue-600 p-2 rounded-lg text-white">
                   <Target className="h-6 w-6" />
                 </div>
-                <h3 className="text-2xl font-bold text-slate-900">Znaczniki (Wskaźniki)</h3>
+                <h3 className="text-2xl font-bold text-slate-900">
+                  {language === 'en' ? 'Activity Markers' : 'Znaczniki (Wskaźniki)'}
+                </h3>
               </div>
-              <p className="text-slate-600 mb-6">Kolorowe wskaźniki przy nazwie podmiotu informujące o skali działań:</p>
+              <p className="text-slate-600 mb-6">
+                {language === 'en'
+                  ? 'Color-coded indicators displayed alongside each organization showing project scale:'
+                  : 'Kolorowe wskaźniki przy nazwie podmiotu informujące o skali działań:'}
+              </p>
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
                   t('home.stats_projects'),
@@ -132,9 +140,15 @@ export default function AboutPlatform() {
                 <div className="bg-emerald-600 p-2 rounded-lg text-white">
                   <Award className="h-6 w-6" />
                 </div>
-                <h3 className="text-2xl font-bold text-slate-900">Odznaki i Medale</h3>
+                <h3 className="text-2xl font-bold text-slate-900">
+                  {language === 'en' ? 'Badges & Awards' : 'Odznaki i Medale'}
+                </h3>
               </div>
-              <p className="text-slate-600 mb-6">Prestiżowe wyróżnienia określające jakość i formę zaangażowania:</p>
+              <p className="text-slate-600 mb-6">
+                {language === 'en'
+                  ? 'Prestigious distinctions highlighting the quality and form of social engagement:'
+                  : 'Prestiżowe wyróżnienia określające jakość i formę zaangażowania:'}
+              </p>
               <div className="flex flex-wrap gap-3">
                 {[
                   t('home.ngo_feat3'),
@@ -200,6 +214,10 @@ export default function AboutPlatform() {
                 <span>{t('csr.esg_score')}</span>
               </div>
             </motion.div>
+          </div>
+
+          <div className="mt-12">
+            <CSRCalculator />
           </div>
         </div>
       </section>

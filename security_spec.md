@@ -1,28 +1,24 @@
 # Security Specification for Aligo
 
 ## Data Invariants
-1. A Project must have a valid owner (NGO).
-2. Only confirmed businesses or the owner can send messages in a project chat.
-3. Users can only modify their own profiles.
-4. Administrative actions (like deleting users) require admin role.
+1. A Project must have an authenticated owner (`ownerId == request.auth.uid`) and start in `planned` status.
+2. Only project owners or confirmed/interested project participants can read or send messages in `/projects/{projectId}/messages`.
+3. Private user PII (`email`, `phone`, `users/{userId}`) is strictly readable and writable only by the owning user (`request.auth.uid == userId`) or verified Admin (`fundacja@d-arka.org`).
+4. Clients cannot self-assign `role: 'admin'` during registration or profile updates.
+5. Business users expressing interest in a project can only modify `interestedBusinesses` (adding or removing only their own UID) and cannot alter `confirmedBusinesses`, `status`, or `ownerId`.
+6. Completed projects (`status == 'completed'`) are locked against non-admin updates.
 
 ## The "Dirty Dozen" Payloads
 
-1. **Identity Spoofing**: Creating a project with someone else's NGO ID.
-2. **State Shortcutting**: Updating a project directly to 'completed' without being the owner.
-3. **Ghost Field Injection**: Adding an `isAdmin: true` field to a user profile.
-4. **Unauthorized Chat**: Sending a message to a project where the user is neither owner nor confirmed participant.
-5. **PII Leakage**: Reading full details of other businesses' private fields (though split collection is preferred, we use ownership checks).
-6. **Resource Poisoning**: Injecting a 2MB string into project descriptions.
-7. **Negative Stats**: Setting `completedProjectsCount` to -1.
-8. **Owner Hijack**: Changing `ownerId` of an existing project.
-9. **Duplicate Interests**: Adding the same business ID multiple times to `interestedBusinesses`.
-10. **Shadow Roles**: Creating a user with `role: 'admin'` during registration.
-11. **Future Timestamps**: Setting `createdAt` to a future date instead of `request.time`.
-12. **Bypassing Invariants**: Deleting a project that has active participants without proper authorization.
-
-## Red Team Evaluation Strategy
-- Test whitelisted keys using `affectedKeys().hasOnly()`.
-- Enforce size limits on all strings and lists.
-- Use `exists()` to verify relational consistency.
-- Use `get()` to verify membership in parent resources for sub-actions.
+1. **Unauthenticated Demo Bypass**: Calling Firestore `setDoc('/users/any', ...)` or `addDoc('/projects', ...)` with `request.auth == null`.
+2. **Identity Spoofing**: Creating a project with `ownerId` set to another NGO's UID.
+3. **State Shortcutting**: A non-owner business updating a project directly to `status: 'completed'`.
+4. **Ghost Field Injection**: Adding `isAdmin: true` or `verified: true` to a user profile or project document.
+5. **Unauthorized Chat**: Reading or sending a message to `/projects/{projectId}/messages` when the caller is neither the project owner nor a participant.
+6. **PII Leakage**: Calling `get('/users/{otherUserId}')` or `list('/users')` as another user or unauthenticated caller to scrape emails and phone numbers.
+7. **Resource Poisoning**: Injecting a 2MB string into `title`, `assumptions`, or document IDs.
+8. **Negative Stats**: Setting `completedProjectsCount` or `contributionValue` to `-1`.
+9. **Owner Hijack**: Changing `ownerId` or `createdAt` of an existing project during an update.
+10. **Other-Business Manipulation**: A business user adding or removing a competitor's UID in `interestedBusinesses` or adding itself to `confirmedBusinesses`.
+11. **Shadow Admin Role**: Creating or updating `/users/{uid}` with `role: 'admin'` from a non-admin account.
+12. **Timestamp Forgery / JavaScript URLs**: Setting `createdAt` to a client-forged timestamp instead of `request.time`, or storing a `javascript:` URI in `imageUrl`.
