@@ -9,14 +9,14 @@ export default function ISO26000Info() {
 
   return (
     <>
-      <div className="bg-emerald-50 border border-emerald-100 p-6 rounded-2xl flex items-center justify-between">
+      <div className="bg-emerald-50 border border-emerald-100 p-6 rounded-2xl flex items-center justify-between gap-4">
         <div>
           <h3 className="text-lg font-bold text-emerald-900">{t('iso.card_title', 'Ścieżka CSR: ISO 26000', 'CSR Path: ISO 26000')}</h3>
           <p className="text-sm text-emerald-700 mt-1">
-            {t('iso.card_desc', 'Dowiedz się, jak wdrożyć społecznie odpowiedzialne praktyki w Twoim biznesie zgodnie z międzynarodowymi standardami.', 'Learn how to implement socially responsible practices in your business according to international standards.')}
+            {t('iso.card_desc', 'Sprawdź, jakie obszary obejmuje norma ISO 26000 i jak odnieść je do współpracy z organizacjami społecznymi.', 'See which areas ISO 26000 covers and how they apply to NGO partnerships.')}
           </p>
         </div>
-        <Button onClick={() => setIsOpen(true)} className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2">
+        <Button onClick={() => setIsOpen(true)} className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shrink-0">
           <BookOpen className="h-4 w-4" /> {t('iso.card_btn', 'Poznaj ISO 26000', 'Explore ISO 26000')}
         </Button>
       </div>
@@ -30,9 +30,9 @@ export default function ISO26000Info() {
             </div>
             <div className="space-y-4 text-slate-600 leading-relaxed">
               <p>
-                {t('iso.modal_desc', 'ISO 26000 to międzynarodowy standard oferujący wytyczne dotyczące społecznej odpowiedzialności organizacji. W przeciwieństwie do innych norm ISO, nie jest to standard certyfikowany, lecz przewodnik, który pomaga przekształcić zasady w efektywne działania.', 'ISO 26000 is an international standard offering guidelines on social responsibility for organizations. Unlike other ISO standards, it is not a certified standard but a guidance document that helps convert principles into effective actions.')}
+                {t('iso.modal_desc', 'ISO 26000 to międzynarodowy przewodnik dotyczący społecznej odpowiedzialności organizacji. W przeciwieństwie do norm certyfikowanych nie kończy się audytem ani certyfikatem, lecz porządkuje zasady planowania działań społecznych.', 'ISO 26000 is an international guidance standard on social responsibility. Unlike certifiable ISO standards, it is a practical reference for structuring social and environmental initiatives.')}
               </p>
-              <h4 className="font-bold text-slate-900">{t('iso.core_areas', 'Kluczowe obszary:', 'Core guidance areas:')}</h4>
+              <h4 className="font-bold text-slate-900">{t('iso.core_areas', 'Obszary normy ISO 26000:', 'ISO 26000 focus areas:')}</h4>
               <ul className="list-disc pl-5 space-y-2">
                 <li>{t('iso.area_governance', 'Ład organizacyjny', 'Organizational Governance')}</li>
                 <li>{t('iso.area_human_rights', 'Prawa człowieka', 'Human Rights')}</li>

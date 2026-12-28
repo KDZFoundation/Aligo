@@ -42,7 +42,7 @@ export default function AboutPlatform() {
             transition={{ delay: 0.2 }}
             className="text-xl text-slate-600 max-w-3xl mx-auto leading-relaxed"
           >
-            {t('about_platform.hero_desc', 'Wirtualne miejsce spotkań, które buduje mosty między światem biznesu a sektorem NGO, tworząc przestrzeń dla realnego wpływu społecznego.')}
+            {t('about_platform.hero_desc')}
           </motion.p>
         </div>
       </section>
@@ -68,7 +68,7 @@ export default function AboutPlatform() {
             >
               <div className="absolute -right-20 -bottom-20 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
               <h3 className="text-2xl font-bold mb-6 flex items-center gap-2">
-                <Zap className="h-6 w-6 text-yellow-400" /> {t('about_platform.subtitle', 'Kluczowe Funkcjonalności')}
+                <Zap className="h-6 w-6 text-yellow-400" /> {t('about_platform.subtitle')}
               </h3>
               <ul className="space-y-4">
                 {[
@@ -97,8 +97,8 @@ export default function AboutPlatform() {
             <h2 className="text-3xl font-bold text-slate-900 mb-4">{t('about_platform.gamification_tab', 'System Odznak i Grywalizacji')}</h2>
             <p className="text-lg text-slate-600 max-w-2xl mx-auto">
               {language === 'en'
-                ? 'We build trust through a transparent system of activity metrics and badges recognizing the most engaged organizations.'
-                : 'Budujemy zaufanie poprzez transparentny system wskaźników i odznak, które wyróżniają najbardziej zaangażowane podmioty.'}
+                ? 'Activity markers and badges show each organization’s track record and completed projects.'
+                : 'System wskaźników i odznak pokazuje aktywność organizacji oraz zrealizowane inicjatywy.'}
             </p>
           </div>
 
@@ -146,8 +146,8 @@ export default function AboutPlatform() {
               </div>
               <p className="text-slate-600 mb-6">
                 {language === 'en'
-                  ? 'Prestigious distinctions highlighting the quality and form of social engagement:'
-                  : 'Prestiżowe wyróżnienia określające jakość i formę zaangażowania:'}
+                  ? 'Badges showing the scope and type of social engagement:'
+                  : 'Odznaki pokazujące formę i skalę współpracy:'}
               </p>
               <div className="flex flex-wrap gap-3">
                 {[
@@ -190,7 +190,9 @@ export default function AboutPlatform() {
               </div>
               <h3 className="text-2xl font-bold text-slate-900 mb-4">{t('home.for_ngo')}</h3>
               <p className="text-slate-600 mb-6 leading-relaxed">
-                {t('home.know_feat1')} &amp; {t('home.know_feat2')}
+                {language === 'en'
+                  ? 'Practical guides on ISO 26000 and ready-to-edit sponsorship and donation contract templates.'
+                  : 'Praktyczne omówienie normy ISO 26000 oraz gotowe wzory umów sponsorskich i darowizn.'}
               </p>
               <div className="flex items-center gap-2 text-blue-600 font-bold">
                 <BookOpen className="h-5 w-5" />
@@ -207,7 +209,9 @@ export default function AboutPlatform() {
               </div>
               <h3 className="text-2xl font-bold text-slate-900 mb-4">{t('home.for_business')}</h3>
               <p className="text-slate-600 mb-6 leading-relaxed">
-                {t('home.biz_feat1')} &amp; {t('csr.calculator_title')}
+                {language === 'en'
+                  ? 'Estimate social return (SROI), tax deductions, and ESG fit for planned corporate contributions.'
+                  : 'Oszacuj wskaźnik SROI, odliczenie podatkowe CIT oraz dopasowanie do działań ESG przed wyborem projektu.'}
               </p>
               <div className="flex items-center gap-2 text-emerald-600 font-bold">
                 <TrendingUp className="h-5 w-5" />

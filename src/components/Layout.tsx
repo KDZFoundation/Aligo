@@ -416,7 +416,6 @@ export default function Layout() {
             <ul className="space-y-3 text-sm">
               <li><Link to="/privacy" className="hover:text-white transition-colors">{t('footer.privacy')}</Link></li>
               <li><Link to="/terms" className="hover:text-white transition-colors">{t('footer.terms')}</Link></li>
-              <li><Link to="/funding" className="hover:text-white transition-colors">{t('footer.funding')}</Link></li>
             </ul>
           </div>
 

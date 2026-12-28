@@ -81,10 +81,10 @@ const MANUAL_CHECKLIST_ITEMS: ManualChecklistItem[] = [
   {
     id: 'legal_documents_reviewed',
     category: 'workflows',
-    labelPl: 'Regulamin, Polityka Prywatności (RODO) i klauzula finansowania zatwierdzone',
-    labelEn: 'Terms, Privacy Policy (GDPR) & funding notice legally approved',
-    hintPl: 'Zweryfikuj treść podstron /privacy, /terms oraz /funding przed startem kampanii.',
-    hintEn: 'Verify content on /privacy, /terms, and /funding prior to public onboarding.',
+    labelPl: 'Regulamin i Polityka prywatności (RODO) zatwierdzone',
+    labelEn: 'Terms of Service and Privacy Policy (GDPR) legally approved',
+    hintPl: 'Zweryfikuj treść podstron /privacy oraz /terms przed startem kampanii.',
+    hintEn: 'Verify content on /privacy and /terms prior to public onboarding.',
   },
   {
     id: 'contract_template_approved',

@@ -30,8 +30,8 @@ export default function CSRCalculator() {
           </h3>
           <p className="text-sm text-slate-500">
             {language === 'en'
-              ? 'Estimate Social Return on Investment (SROI) and ESG impact for your corporate partnership.'
-              : 'Oszacuj społeczny zwrot z inwestycji (SROI) oraz wpływ ESG dla Twojego partnerstwa biznesowego.'}
+              ? 'Rough estimate of SROI, CIT tax deduction, and ESG alignment for a planned contribution.'
+              : 'Orientacyjne wyliczenie wskaźnika SROI, odliczenia CIT i oceny ESG dla planowanego wsparcia.'}
           </p>
         </div>
       </div>

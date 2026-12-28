@@ -2,14 +2,111 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Button } from '../components/ui/button';
-import { ArrowRight, ShieldCheck, FileText, Heart, Building2, Euro, AlertTriangle } from 'lucide-react';
+import { ArrowRight, ShieldCheck, FileText, Heart, Building2, AlertTriangle, Mail } from 'lucide-react';
 import CSRCalculator from '../components/CSRCalculator';
 import ISO26000Info from '../components/ISO26000Info';
+import { PRIVACY_POLICY, TERMS_OF_SERVICE, LegalDocument } from '../data/legalDocs';
 
-type InfoPageType = 'ngo-zone' | 'business-zone' | 'privacy' | 'terms' | 'funding' | 'not-found';
+type InfoPageType = 'ngo-zone' | 'business-zone' | 'privacy' | 'terms' | 'not-found';
+
+function LegalDocumentView({
+  doc,
+  type,
+  language,
+}: {
+  doc: LegalDocument;
+  type: 'privacy' | 'terms';
+  language: 'pl' | 'en';
+}) {
+  const Icon = type === 'privacy' ? ShieldCheck : FileText;
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
+      <div className="space-y-4">
+        <div className="flex items-start sm:items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <Icon className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">{doc.title}</h1>
+            <p className="text-xs font-medium text-slate-500 mt-1">
+              {doc.effectiveDateLabel} <span className="text-slate-700 font-semibold">{doc.effectiveDate}</span>
+            </p>
+          </div>
+        </div>
+        <p className="text-slate-600 leading-relaxed">{doc.subtitle}</p>
+      </div>
+
+      <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 text-sm text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <p className="leading-relaxed">{doc.controllerNote}</p>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <Link to={type === 'privacy' ? '/terms' : '/privacy'}>
+            <Button variant="outline" size="sm" className="rounded-full text-xs">
+              {type === 'privacy'
+                ? language === 'en'
+                  ? 'Read Terms of Service'
+                  : 'Zobacz Regulamin'
+                : language === 'en'
+                ? 'Read Privacy Policy'
+                : 'Zobacz Politykę prywatności'}
+            </Button>
+          </Link>
+          <Link to="/contact">
+            <Button variant="outline" size="sm" className="rounded-full text-xs gap-1.5">
+              <Mail className="h-3.5 w-3.5" />
+              {language === 'en' ? 'Contact' : 'Kontakt'}
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      <nav
+        aria-label={language === 'en' ? 'Document sections' : 'Spis treści'}
+        className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"
+      >
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+          {language === 'en' ? 'Contents' : 'Spis treści'}
+        </p>
+        <ul className="grid sm:grid-cols-2 gap-2 text-sm">
+          {doc.sections.map((section) => (
+            <li key={section.id}>
+              <a
+                href={`#${section.id}`}
+                className="text-blue-600 hover:text-blue-800 hover:underline transition-colors"
+              >
+                {section.heading}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <article className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-sm space-y-8">
+        {doc.sections.map((section) => (
+          <section key={section.id} id={section.id} className="scroll-mt-24 space-y-3">
+            <h2 className="text-xl font-bold text-slate-900">{section.heading}</h2>
+            {section.paragraphs.map((paragraph, idx) => (
+              <p key={idx} className="text-slate-600 leading-relaxed text-[15px]">
+                {paragraph}
+              </p>
+            ))}
+            {section.bullets && section.bullets.length > 0 && (
+              <ul className="list-disc pl-5 space-y-2 text-slate-600 leading-relaxed text-[15px]">
+                {section.bullets.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </article>
+    </div>
+  );
+}
 
 export default function InfoPage({ type }: { type: InfoPageType }) {
   const { t, language } = useLanguage();
+  const langKey: 'pl' | 'en' = language === 'en' ? 'en' : 'pl';
 
   if (type === 'ngo-zone') {
     return (
@@ -86,78 +183,11 @@ export default function InfoPage({ type }: { type: InfoPageType }) {
   }
 
   if (type === 'privacy') {
-    return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-6">
-        <div className="flex items-center gap-3">
-          <ShieldCheck className="h-8 w-8 text-blue-600" />
-          <h1 className="text-3xl font-bold text-slate-900">{t('footer.privacy', 'Polityka prywatności')}</h1>
-        </div>
-        <div className="bg-white rounded-3xl border border-slate-200 p-8 space-y-4 text-slate-600 leading-relaxed">
-          <p>
-            {language === 'en'
-              ? 'Administrator of personal data processed via the Aligo platform is Fundacja D-ARKA (Ogrodniki 10E, 82-316 Milejewo, KRS: 0000874086).'
-              : 'Administratorem danych osobowych przetwarzanych w ramach platformy Aligo jest Fundacja D-ARKA z siedzibą w Ogrodnikach 10E, 82-316 Milejewo (KRS: 0000874086).'}
-          </p>
-          <p>
-            {language === 'en'
-              ? 'Personal contact details (email, phone) are strictly isolated to your private account profile and are never exposed publicly. Organization registry details (name, NIP, city) are used solely to facilitate NGO-Business partnerships and generate cooperation agreements.'
-              : 'Dane kontaktowe (adres e-mail, numer telefonu) są ściśle chronione i widoczne wyłącznie dla właściciela konta. Dane rejestrowe podmiotu (nazwa, NIP, miasto) służą nawiązywaniu partnerstw NGO–Biznes oraz generowaniu umów współpracy.'}
-          </p>
-          <p>
-            {language === 'en'
-              ? 'Contact for data protection inquiries: dariusz@d-arka.pl.'
-              : 'Kontakt w sprawach ochrony danych osobowych: dariusz@d-arka.pl.'}
-          </p>
-        </div>
-      </div>
-    );
+    return <LegalDocumentView doc={PRIVACY_POLICY[langKey]} type="privacy" language={langKey} />;
   }
 
   if (type === 'terms') {
-    return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-6">
-        <div className="flex items-center gap-3">
-          <FileText className="h-8 w-8 text-blue-600" />
-          <h1 className="text-3xl font-bold text-slate-900">{t('footer.terms', 'Regulamin serwisu')}</h1>
-        </div>
-        <div className="bg-white rounded-3xl border border-slate-200 p-8 space-y-4 text-slate-600 leading-relaxed">
-          <p>
-            {language === 'en'
-              ? '1. Aligo is a digital collaboration platform operated by Fundacja D-ARKA connecting NGOs and business entities.'
-              : '1. Aligo jest platformą cyfrową prowadzoną przez Fundację D-ARKA, umożliwiającą nawiązywanie współpracy między organizacjami pozarządowymi (NGO) a podmiotami biznesowymi.'}
-          </p>
-          <p>
-            {language === 'en'
-              ? '2. Users are responsible for providing accurate organization details (including Tax ID / NIP) and publishing lawful social initiatives.'
-              : '2. Użytkownicy zobowiązują się do podawania prawdziwych danych rejestrowych (w tym NIP) oraz publikowania projektów zgodnych z prawem i celami statutowymi.'}
-          </p>
-          <p>
-            {language === 'en'
-              ? '3. Agreements generated through Aligo serve as templates for bilateral cooperation between the participating NGO and Business.'
-              : '3. Umowy generowane w systemie Aligo stanowią wzory dokumentów do bezpośredniego zawarcia pomiędzy stronami współpracy.'}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (type === 'funding') {
-    return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-6">
-        <div className="flex items-center gap-3">
-          <Euro className="h-8 w-8 text-blue-600" />
-          <h1 className="text-3xl font-bold text-slate-900">{t('footer.funding', 'Informacje o dofinansowaniu')}</h1>
-        </div>
-        <div className="bg-white rounded-3xl border border-slate-200 p-8 space-y-4 text-slate-600 leading-relaxed">
-          <p className="font-semibold text-slate-900">{t('footer.eu_note')}</p>
-          <p>
-            {language === 'en'
-              ? 'The Aligo initiative supports capacity building for non-governmental organizations and promotes cross-sector social innovation in line with European Social Fund Plus objectives.'
-              : 'Inicjatywa Aligo wspiera rozwój potencjału organizacji pozarządowych oraz promuje międzysektorowe innowacje społeczne zgodnie z celami Europejskiego Funduszu Społecznego Plus.'}
-          </p>
-        </div>
-      </div>
-    );
+    return <LegalDocumentView doc={TERMS_OF_SERVICE[langKey]} type="terms" language={langKey} />;
   }
 
   return (

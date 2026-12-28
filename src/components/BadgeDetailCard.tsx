@@ -38,31 +38,31 @@ const BadgeDetailCard: React.FC<BadgeDetailCardProps> = ({ badge }) => {
   const getBadgeDescription = (type: Badge['type']) => {
     if (language === 'en') {
       switch (type) {
-        case 'stakeholders': return 'Number of stakeholders served by the organization. Reflects community scale and trust.';
-        case 'volunteers': return 'Number of active volunteers. Demonstrates capacity to engage people in noble causes.';
-        case 'employee_volunteering': return 'Awarded for corporate volunteering initiatives, connecting business with community support.';
-        case 'payroll': return 'Verifies participation in payroll giving programs with recurring employee financial contributions.';
-        case 'sponsoring': return 'Level of social project sponsorship. Reflects partnership generosity and consistency.';
-        case 'donations': return 'Value and frequency of financial and material donations to NGOs.';
-        case 'crm': return 'Number of Cause-Related Marketing agreements executed.';
-        case 'charity': return 'Number of charitable actions supported or organized.';
-        case 'csr_eco': return 'Awarded for environmental and ecological initiatives, showing commitment to a green transition.';
-        case 'csr_social': return 'Awarded for supporting broad social initiatives (health, education, relief).';
-        default: return 'Honorary badge for outstanding achievements in building NGO-Business relations.';
+        case 'stakeholders': return 'Number of recipients and community members reached by the organization.';
+        case 'volunteers': return 'Number of active volunteers cooperating on ongoing and completed initiatives.';
+        case 'employee_volunteering': return 'Recognizes employee volunteering programs carried out with partner NGOs.';
+        case 'payroll': return 'Confirms participation in recurring employee payroll giving.';
+        case 'sponsoring': return 'Reflects total project sponsorship volume across supported initiatives.';
+        case 'donations': return 'Tracks the value and frequency of cash and in-kind donations to NGOs.';
+        case 'crm': return 'Counts completed Cause-Related Marketing agreements.';
+        case 'charity': return 'Counts direct charitable campaigns organized or backed by the partner.';
+        case 'csr_eco': return 'Awarded for supporting environmental and nature conservation projects.';
+        case 'csr_social': return 'Awarded for backing health, education, and local relief projects.';
+        default: return 'Activity badge for NGO and business cooperation on Aligo.';
       }
     }
     switch (type) {
-      case 'stakeholders': return 'Liczba interesariuszy obsłużonych przez podmiot. Świadczy o skali oddziaływania i zaufaniu społeczności.';
-      case 'volunteers': return 'Liczba wolontariuszy współpracujących z podmiotem. Pokazuje zdolność do angażowania ludzi w szczytne cele.';
-      case 'employee_volunteering': return 'Odznaka przyznawana za realizację programów wolontariatu pracowniczego. Łączy świat biznesu z realną pomocą.';
-      case 'payroll': return 'Znaczek potwierdzający udział w programie odpisów od pensji (payroll giving). Stałe wsparcie finansowe od pracowników.';
-      case 'sponsoring': return 'Poziom zaangażowania w sponsoring projektów społecznych. Gradacja odzwierciedla hojność i stałość partnerstwa.';
-      case 'donations': return 'Wartość i częstotliwość przekazywanych darowizn. Kluczowy wskaźnik wsparcia materialnego dla NGO.';
+      case 'stakeholders': return 'Liczba odbiorców i uczestników działań objętych projektami organizacji.';
+      case 'volunteers': return 'Liczba wolontariuszy zaangażowanych w realizowane inicjatywy.';
+      case 'employee_volunteering': return 'Odznaka za programy wolontariatu pracowniczego realizowane wspólnie z NGO.';
+      case 'payroll': return 'Potwierdza udział w programie dobrowolnych odpisów od wynagrodzeń na rzecz celów społecznych.';
+      case 'sponsoring': return 'Pokazuje skalę wsparcia projektów społecznych w formie sponsoringu.';
+      case 'donations': return 'Odzwierciedla wartość oraz regularność darowizn finansowych i rzeczowych dla NGO.';
       case 'crm': return 'Liczba zrealizowanych umów marketingu zaangażowanego społecznie (Cause Related Marketing).';
-      case 'charity': return 'Liczba zorganizowanych lub wspartych akcji charytatywnych o charakterze doraźnym.';
-      case 'csr_eco': return 'Odznaka przyznawana za wsparcie inicjatyw z zakresu ochrony środowiska i ekologii. Świadczy o zaangażowaniu w zieloną transformację.';
-      case 'csr_social': return 'Odznaka przyznawana za wsparcie szeroko pojętych inicjatyw społecznych (zdrowie, edukacja, pomoc).';
-      default: return 'Odznaka honorowa za wybitne osiągnięcia w budowaniu relacji NGO-Biznes.';
+      case 'charity': return 'Liczba wspartych lub zorganizowanych doraźnych akcji charytatywnych.';
+      case 'csr_eco': return 'Odznaka za wsparcie projektów z zakresu ochrony środowiska i ekologii.';
+      case 'csr_social': return 'Odznaka za wsparcie projektów zdrowotnych, edukacyjnych i pomocowych.';
+      default: return 'Odznaka za współpracę NGO i biznesu na platformie Aligo.';
     }
   };
 

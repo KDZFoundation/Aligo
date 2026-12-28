@@ -67,7 +67,6 @@ export default function App() {
                 <Route path="business-zone" element={<InfoPage type="business-zone" />} />
                 <Route path="privacy" element={<InfoPage type="privacy" />} />
                 <Route path="terms" element={<InfoPage type="terms" />} />
-                <Route path="funding" element={<InfoPage type="funding" />} />
                 <Route path="*" element={<InfoPage type="not-found" />} />
               </Route>
             </Routes>

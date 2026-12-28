@@ -43,11 +43,11 @@ export default function AnnualReport({ projects, profile, onClose }: AnnualRepor
   const buildSummary = (lang: 'pl' | 'en') =>
     lang === 'en'
       ? isBusiness
-        ? `In ${currentYear}, ${profile.organizationName} executed its Corporate Social Responsibility (CSR) strategy by actively supporting ${projects.length} social initiatives. Our total commitment of PLN ${totalContribution.toLocaleString()} created real impact, focusing particularly on environmental protection (${envImpactCount} projects), social community interests (${socialImpactCount} projects), and employee engagement initiatives (${employeeRelationsCount} projects).`
-        : `In ${currentYear}, ${profile.organizationName} actively participated in building a collaboration ecosystem on the Aligo platform. By executing ${completed} projects, we achieved tangible social impact, engaging corporate partners and optimizing fundraising operations.`
+        ? `In ${currentYear}, ${profile.organizationName} backed ${projects.length} social initiatives totaling PLN ${totalContribution.toLocaleString()}, covering ${envImpactCount} environmental projects, ${socialImpactCount} community projects, and ${employeeRelationsCount} education or employee engagement efforts.`
+        : `In ${currentYear}, ${profile.organizationName} used the Aligo platform to coordinate social initiatives and completed ${completed} projects with external partners.`
       : isBusiness
-      ? `W roku ${currentYear}, firma ${profile.organizationName} zrealizowała strategię Społecznej Odpowiedzialności Biznesu (CSR) poprzez aktywne wsparcie ${projects.length} inicjatyw społecznych. Nasze zaangażowanie o łącznej wartości ${totalContribution.toLocaleString()} zł pozwoliło na realną zmianę, z czego szczególną wagę przyłożyliśmy do działań z zakresu ochrony środowiska (${envImpactCount} projekty), szeroko pojętych interesów społecznych (${socialImpactCount} projektów) oraz inicjatyw wzmacniających relacje i zaangażowanie naszych pracowników (${employeeRelationsCount} projektów).`
-      : `W roku ${currentYear}, ${profile.organizationName} aktywnie uczestniczyła w budowaniu ekosystemu współpracy na platformie Aligo. Dzięki realizacji ${completed} projektów, udało się wywrzeć realny wpływ społeczny, angażując partnerów i optymalizując procesy fundraisingu.`;
+      ? `W roku ${currentYear} firma ${profile.organizationName} wsparła ${projects.length} inicjatyw społecznych o łącznej wartości ${totalContribution.toLocaleString()} PLN, w tym ${envImpactCount} projektów środowiskowych, ${socialImpactCount} projektów społecznych oraz ${employeeRelationsCount} działań edukacyjnych i pracowniczych.`
+      : `W roku ${currentYear} organizacja ${profile.organizationName} prowadziła działania na platformie Aligo i zrealizowała ${completed} projektów społecznych we współpracy z partnerami zewnętrznymi.`;
 
   const [impactDescription, setImpactDescription] = useState(() => buildSummary(language));
 
