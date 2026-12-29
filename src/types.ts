@@ -93,6 +93,8 @@ export interface ProjectOffer {
 }
 
 export interface ProjectContract {
+  /** Full text snapshot; absent in historical metadata-only records. */
+  content?: string;
   id?: string;
   projectId: string;
   ngoId: string;
@@ -190,4 +192,5 @@ export interface AdminAuditChecklist {
   updatedBy: string;
   updatedAt: any;
 }
+
 

@@ -75,7 +75,7 @@ export const PRIVACY_POLICY: Record<'pl' | 'en', LegalDocument> = {
         paragraphs: [
           'Dane konta i profilu przechowujemy przez czas korzystania z platformy. Po usunięciu konta możemy zachować niezbędne informacje o zawartych umowach o świadczenie usług, rozliczeniach lub postępowaniach reklamacyjnych do upływu ustawowych terminów przedawnienia roszczeń (co do zasady 3 lata w relacjach związanych z działalnością gospodarczą lub zawodową oraz 6 lat w pozostałych sprawach cywilnych, zgodnie z art. 118 Kodeksu cywilnego).',
           'Wiadomości z formularza kontaktowego przechowujemy przez okres potrzebny do załatwienia sprawy, a następnie nie dłużej niż przez 12 miesięcy od zakończenia korespondencji, chyba że dłuższe przechowywanie wynika z obrony przed roszczeniami.',
-          'Wpisy na czacie projektowym oraz metadane zapisanych umów pozostają w historii projektu do czasu jego usunięcia przez właściciela lub administratora albo do zamknięcia konta.',
+          'Wpisy na czacie projektowym oraz treść i dane zapisanych umów pozostają w historii projektu do czasu jego usunięcia przez właściciela lub administratora albo do zamknięcia konta.',
         ],
       },
       {
@@ -143,7 +143,7 @@ export const PRIVACY_POLICY: Record<'pl' | 'en', LegalDocument> = {
         bullets: [
           'Account and private profile: user ID (UID), email address, phone number, contact person first and last name, platform role (NGO, Business, or Admin), and communication preference.',
           'Partner-visible organization card: organization name, Polish Tax ID (NIP), registered address (street, building number, postal code, city), representative name, industry tags, founding or CSR start date, and Aligo verification badge status. Private email addresses and phone numbers are never stored in this public card.',
-          'Projects and collaboration records: project descriptions, budgets, deadlines, business support offers (amount, support type, notes), project chat messages, saved contract history metadata, and in-app activity notifications.',
+          'Projects and collaboration records: project descriptions, budgets, deadlines, business support offers (amount, support type, notes), project chat messages, saved contract text and history metadata, and in-app activity notifications.',
           'Contact form inquiries: sender name, email address, optional subject, and message text.',
           'Demo Mode: interactive demo previews run locally in your browser without writing personal data to the production database.',
         ],
@@ -252,7 +252,7 @@ export const TERMS_OF_SERVICE: Record<'pl' | 'en', LegalDocument> = {
           'publikowanie projektów społecznych przez organizacje NGO wraz z budżetami, harmonogramem oraz celami,',
           'przeglądanie projektów, składanie ofert wsparcia (finansowego, rzeczowego, wolontariatu lub mieszanego) oraz wycofywanie zgłoszonego zainteresowania,',
           'komunikację pomiędzy uczestnikami projektu za pomocą czatu projektowego i powiadomień systemowych,',
-          'generowanie edytowalnych wzorów umów partnerskich NGO–Biznes oraz zapisywanie informacji o umowach w historii projektu,',
+          'generowanie edytowalnych wzorów umów partnerskich NGO–Biznes oraz zapisywanie treści i informacji o umowach w historii projektu,',
           'przygotowywanie podsumowań rocznych i szacunków CSR (ISO 26000) oraz podgląd platformy w trybie Demo.',
         ],
       },
@@ -332,7 +332,7 @@ export const TERMS_OF_SERVICE: Record<'pl' | 'en', LegalDocument> = {
           'publishing social initiatives by NGOs with stated budgets, expected outcomes, and timelines,',
           'browsing initiatives, submitting support offers (financial, in-kind, volunteering, or mixed), and withdrawing interest,',
           'project-level messaging via integrated chat and activity notifications,',
-          'generating bilingual NGO-Business partnership contract templates and recording contract metadata in project history,',
+          'generating bilingual NGO-Business partnership contract templates and saving contract text and metadata in project history,',
           'annual impact and CSR (ISO 26000) summary tools, plus an interactive browser-only Demo Mode.',
         ],
       },
@@ -383,3 +383,4 @@ export const TERMS_OF_SERVICE: Record<'pl' | 'en', LegalDocument> = {
     ],
   },
 };
+

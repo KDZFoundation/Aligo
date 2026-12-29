@@ -8,6 +8,8 @@ import {
   doc,
   getDoc,
   onSnapshot,
+  query,
+  where,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -82,6 +84,7 @@ export default function ProjectDetail() {
   const [partnerOrgs, setPartnerOrgs] = useState<Record<string, UserProfile>>({});
   const [offers, setOffers] = useState<ProjectOffer[]>([]);
   const [contracts, setContracts] = useState<ProjectContract[]>([]);
+  const [openedContract, setOpenedContract] = useState<ProjectContract | null>(null);
 
   const [offerAmount, setOfferAmount] = useState<number>(0);
   const [supportType, setSupportType] = useState<SupportType>('financial');
@@ -93,6 +96,16 @@ export default function ProjectDetail() {
   const [selectedContractPartner, setSelectedContractPartner] = useState<UserProfile | null>(null);
   const [showContractModal, setShowContractModal] = useState(false);
   const [showChatModal, setShowChatModal] = useState(false);
+
+  const downloadContract = (contract: ProjectContract) => {
+    if (!contract.content) return;
+    const url = URL.createObjectURL(new Blob(['\uFEFF', contract.content], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `aligo-umowa-${contract.id || 'projekt'}.txt`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const effectiveRole: 'admin' | 'ngo' | 'business' = isAdmin
     ? adminViewMode
@@ -169,7 +182,7 @@ export default function ProjectDetail() {
         setOfferAmount(found.contributionValue || 0);
       }
 
-      setContracts(demoContracts[id] || []);
+      setContracts((demoContracts[id] || []).filter((c) => isAdmin || found.ownerId === user.uid || c.businessId === user.uid));
       setLoading(false);
       return;
     }
@@ -278,7 +291,9 @@ export default function ProjectDetail() {
     let unsubContracts: (() => void) | null = null;
     if (isParticipant) {
       unsubContracts = onSnapshot(
-        collection(db, 'projects', project.id, 'contracts'),
+        isOwnerOrAdmin
+          ? collection(db, 'projects', project.id, 'contracts')
+          : query(collection(db, 'projects', project.id, 'contracts'), where('businessId', '==', user.uid)),
         (snap) => {
           const list = snap.docs.map((d) => ({ id: d.id, ...d.data() } as ProjectContract));
           list.sort((a, b) => {
@@ -668,6 +683,20 @@ export default function ProjectDetail() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      {openedContract?.content && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-label={language === 'en' ? 'Saved agreement' : 'Zapisana umowa'}>
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+            <div className="p-6 border-b flex items-center justify-between gap-3">
+              <h2 className="text-xl font-bold">{language === 'en' ? 'Saved agreement' : 'Zapisana umowa'}</h2>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => downloadContract(openedContract)}>{language === 'en' ? 'Download TXT' : 'Pobierz TXT'}</Button>
+                <Button variant="ghost" onClick={() => setOpenedContract(null)} aria-label={language === 'en' ? 'Close' : 'Zamknij'}><X className="h-5 w-5" /></Button>
+              </div>
+            </div>
+            <pre className="p-8 overflow-auto whitespace-pre-wrap break-words font-serif text-sm leading-relaxed">{openedContract.content}</pre>
+          </div>
+        </div>
+      )}
       {showContractModal && selectedContractPartner && (
         <ContractGenerator
           project={project}
@@ -979,9 +1008,13 @@ export default function ProjectDetail() {
                           {formatDate(c.createdAt)} • {c.language.toUpperCase()}
                         </p>
                       </div>
-                      <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                        {Number(c.amount || 0).toLocaleString()} PLN
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">{Number(c.amount || 0).toLocaleString()} PLN</span>
+                        {c.content ? <>
+                          <Button size="sm" variant="outline" onClick={() => setOpenedContract(c)}>{language === 'en' ? 'Open' : 'Otwórz'}</Button>
+                          <Button size="sm" variant="outline" onClick={() => downloadContract(c)}>{language === 'en' ? 'Download TXT' : 'Pobierz TXT'}</Button>
+                        </> : <span className="text-xs text-slate-500">{language === 'en' ? 'Only metadata was saved; document text is unavailable.' : 'Zapisano tylko dane umowy; treść dokumentu jest niedostępna.'}</span>}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1155,3 +1188,4 @@ export default function ProjectDetail() {
     </div>
   );
 }
+
