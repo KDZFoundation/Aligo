@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from './ui/button';
+import { getHomeHref } from '../utils/appPaths';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -53,7 +54,7 @@ export default class ErrorBoundary extends React.Component<ErrorBoundaryProps, E
             <Button
               onClick={() => {
                 this.setState({ hasError: false, errorMessage: '' });
-                window.location.href = '/';
+                window.location.href = getHomeHref();
               }}
               className="gap-2 bg-blue-600 hover:bg-blue-700 rounded-full px-8"
             >

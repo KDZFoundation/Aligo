@@ -10,6 +10,7 @@ import {
 import type { User } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { db } from '../firebase';
+import { getAppBasename } from './appPaths';
 import {
   AuditCheckResult,
   ContactInquiry,
@@ -234,7 +235,11 @@ export async function runPreLaunchAudit({
   // 6. Environment: HTTPS & Hosting Domain Readiness
   const protocol = typeof window !== 'undefined' ? window.location.protocol : 'https:';
   const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+  const activeBase = getAppBasename();
+  const activeBaseSuffix = activeBase === '/' ? '' : activeBase;
   const isHttps = protocol === 'https:';
+  const isTargetProductionHost =
+    hostname === 'd-arka.org' || hostname.endsWith('.d-arka.org');
   const isPreviewOrLocalHost =
     hostname === 'localhost' ||
     hostname === '127.0.0.1' ||
@@ -247,21 +252,25 @@ export async function runPreLaunchAudit({
     status: !isHttps ? 'fail' : isPreviewOrLocalHost ? 'warn' : 'pass',
     titlePl: 'Protokół HTTPS i domena produkcyjna / Autoryzowane domeny OAuth',
     titleEn: 'HTTPS Transport & Production Origin Readiness',
-    detailPl: `Aktywny adres: ${protocol}//${hostname}. ${
+    detailPl: `Aktywny adres: ${protocol}//${hostname}${activeBaseSuffix}. ${
       isPreviewOrLocalHost
-        ? 'Aplikacja działa w środowisku podglądu lub lokalnym — przed publikacją dodaj docelową domenę w Firebase Authentication → Authorized domains.'
-        : 'Aplikacja działa pod bezpiecznym protokołem HTTPS na docelowej domenie.'
+        ? 'Aplikacja działa w środowisku podglądu lub lokalnym — przed wdrożeniem na https://d-arka.org/aligo dodaj d-arka.org w Firebase Authentication → Authorized domains oraz https://d-arka.org w Google Cloud OAuth Authorized JavaScript origins.'
+        : isTargetProductionHost
+          ? `Aplikacja działa pod bezpiecznym protokołem HTTPS na domenie docelowej (${hostname}${activeBaseSuffix || '/'}).`
+          : 'Aplikacja działa pod bezpiecznym protokołem HTTPS na docelowej domenie.'
     }`,
-    detailEn: `Active origin: ${protocol}//${hostname}. ${
+    detailEn: `Active origin: ${protocol}//${hostname}${activeBaseSuffix}. ${
       isPreviewOrLocalHost
-        ? 'Running on a preview/local host — ensure your final production domain is allowlisted in Firebase Authentication → Authorized domains.'
-        : 'Served over HTTPS on a custom/production domain.'
+        ? 'Running on a preview/local host — before deploying to https://d-arka.org/aligo, allowlist d-arka.org in Firebase Authentication → Authorized domains and https://d-arka.org in Google Cloud OAuth Authorized JavaScript origins.'
+        : isTargetProductionHost
+          ? `Served over HTTPS on the target production domain (${hostname}${activeBaseSuffix || '/'}).`
+          : 'Served over HTTPS on a custom/production domain.'
     }`,
     remediationPl: isPreviewOrLocalHost
-      ? 'Po publikacji zweryfikuj listę Authorized domains w konsoli Firebase Auth.'
+      ? 'Po wdrożeniu na https://d-arka.org/aligo zweryfikuj d-arka.org w Firebase Auth Authorized domains oraz https://d-arka.org w Authorized JavaScript origins klienta OAuth.'
       : undefined,
     remediationEn: isPreviewOrLocalHost
-      ? 'After publishing, verify Authorized domains in Firebase Auth console.'
+      ? 'After deploying to https://d-arka.org/aligo, verify d-arka.org in Firebase Auth Authorized domains and https://d-arka.org in OAuth Authorized JavaScript origins.'
       : undefined,
   });
 

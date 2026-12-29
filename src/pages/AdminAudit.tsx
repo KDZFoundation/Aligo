@@ -43,6 +43,7 @@ import {
   PreLaunchAuditReport,
   runPreLaunchAudit,
 } from '../utils/preLaunchAudit';
+import { getAppBasename } from '../utils/appPaths';
 
 interface ManualChecklistItem {
   id: string;
@@ -518,7 +519,7 @@ export default function AdminAudit() {
             DB: {firebaseConfig.firestoreDatabaseId}
           </p>
           <p className="mt-1 text-xs text-slate-500 truncate">
-            Host: {typeof window !== 'undefined' ? window.location.hostname : '—'}
+            Host: {typeof window !== 'undefined' ? `${window.location.hostname}${getAppBasename() === '/' ? '' : getAppBasename()}` : '—'}
           </p>
         </div>
       </div>
