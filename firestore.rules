@@ -168,7 +168,8 @@ service cloud.firestore {
 
     function isValidProjectContract(data) {
       return data.keys().hasAll(['projectId', 'ngoId', 'ngoName', 'businessId', 'businessName', 'amount', 'title', 'generatedBy', 'language', 'createdAt']) &&
-             data.keys().hasOnly(['projectId', 'ngoId', 'ngoName', 'businessId', 'businessName', 'amount', 'title', 'generatedBy', 'language', 'createdAt']) &&
+             data.keys().hasOnly(['projectId', 'ngoId', 'ngoName', 'businessId', 'businessName', 'amount', 'title', 'generatedBy', 'language', 'createdAt', 'content']) &&
+             (!('content' in data) || (data.content is string && data.content.size() > 0 && data.content.size() <= 100000)) &&
              isValidId(data.projectId) &&
              isValidId(data.ngoId) &&
              data.ngoName is string && data.ngoName.size() > 0 && data.ngoName.size() <= 200 &&
@@ -426,8 +427,10 @@ service cloud.firestore {
 
       // Saved contract history subcollection
       match /contracts/{contractId} {
-        allow get: if isSignedIn() && isValidId(projectId) && isValidId(contractId) && (isProjectParticipant(projectId) || isAdmin());
-        allow list: if isSignedIn() && (resource.data.ngoId == request.auth.uid || resource.data.businessId == request.auth.uid || isProjectParticipant(projectId) || isAdmin());
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(contractId) &&
+                   (isProjectOwner(projectId) || resource.data.businessId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() &&
+                    (isProjectOwner(projectId) || resource.data.businessId == request.auth.uid || isAdmin());
 
         allow create: if isVerifiedUser() &&
                       isValidId(projectId) &&
@@ -437,7 +440,9 @@ service cloud.firestore {
                       incoming().projectId == projectId &&
                       incoming().generatedBy == request.auth.uid &&
                       incoming().createdAt == request.time &&
-                      (isProjectParticipant(projectId) || isAdmin());
+                      incoming().ngoId == get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId &&
+                      incoming().businessId in get(/databases/$(database)/documents/projects/$(projectId)).data.confirmedBusinesses &&
+                      (isProjectOwner(projectId) || incoming().businessId == request.auth.uid || isAdmin());
 
         allow update: if false;
         allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(contractId) && isAdmin();
@@ -509,3 +514,4 @@ service cloud.firestore {
     }
   }
 }
+

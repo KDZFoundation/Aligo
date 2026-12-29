@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Project, ProjectContract, UserProfile } from '../types';
@@ -27,6 +27,7 @@ export default function ContractGenerator({
 }: ContractGeneratorProps) {
   const { t, language } = useLanguage();
   const { user, profile, isDemoMode, addDemoContract, addDemoNotification } = useAuth();
+  const contentRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -50,10 +51,16 @@ export default function ContractGenerator({
 
   const handleSaveContract = async () => {
     if (!project.id || !user || !profile || saving || saved) return;
+    const content = contentRef.current?.innerText.trim();
+    if (!content || content.length > 100000) {
+      setSaveError(language === 'en' ? 'Contract text is empty or too long.' : 'Treść umowy jest pusta lub zbyt długa.');
+      return;
+    }
     setSaving(true);
     setSaveError(null);
 
     const contractBase = {
+      content,
       projectId: project.id,
       ngoId: project.ownerId,
       ngoName: (ngoProfile.organizationName || project.ownerName || 'NGO').slice(0, 200),
@@ -86,6 +93,9 @@ export default function ContractGenerator({
         createdAt: serverTimestamp(),
       });
 
+      setSaved(true);
+      onContractSaved?.({ ...contractBase, id: docRef.id, createdAt: new Date() });
+
       const isConfirmedBiz = project.confirmedBusinesses?.includes(user.uid);
       const isProjectOwner = project.ownerId === user.uid;
       if (isProjectOwner || isConfirmedBiz || profile.role === 'admin') {
@@ -108,18 +118,12 @@ export default function ContractGenerator({
         messageEn: `${profile.organizationName || 'Partner'} saved an agreement to project history for "${project.titleEn || project.title}".`,
       });
 
-      setSaved(true);
-      onContractSaved?.({
-        ...contractBase,
-        id: docRef.id,
-        createdAt: new Date(),
-      });
     } catch (err: any) {
       console.error('Save contract error:', err);
       setSaveError(
         language === 'en'
-          ? 'Could not save contract to project history. Ensure partnership is confirmed.'
-          : 'Nie udało się zapisać umowy w historii projektu. Upewnij się, że partnerstwo jest potwierdzone.'
+          ? 'Saving the contract or updating the project failed. Check the history before trying again.'
+          : 'Zapis umowy lub aktualizacja projektu nie powiodły się. Przed ponowieniem sprawdź historię.'
       );
     } finally {
       setSaving(false);
@@ -190,7 +194,7 @@ export default function ContractGenerator({
         )}
 
         {/* Contract Content */}
-        <div className="flex-grow overflow-y-auto p-8 sm:p-12 bg-white print:p-0 print:overflow-visible" id="contract-content">
+        <div className="flex-grow overflow-y-auto p-8 sm:p-12 bg-white print:p-0 print:overflow-visible" id="contract-content" ref={contentRef}>
           <div className="max-w-[210mm] mx-auto text-slate-900 font-serif leading-relaxed space-y-8">
             <div className="text-right mb-12">
               <p>
@@ -350,3 +354,4 @@ export default function ContractGenerator({
     </div>
   );
 }
+
