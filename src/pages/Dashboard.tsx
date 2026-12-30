@@ -1,3 +1,5 @@
+import { writeBatch } from 'firebase/firestore';
+import { saveIdentity } from '../utils/identity';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -55,7 +57,7 @@ import Chat from '../components/Chat';
 import AnnualReport from '../components/AnnualReport';
 import { seedUserStarterProjects, samplePartnerProfiles } from '../seed';
 import { calculateBadges } from '../utils/badgeCalculator';
-import { createNotification } from '../utils/notifications';
+import { createNotification, queueEvent } from '../utils/notifications';
 
 export default function Dashboard() {
   const {
@@ -313,29 +315,13 @@ export default function Dashboard() {
     }
 
     try {
-      await updateDoc(doc(db, 'projects', projectId), {
-        status: newStatus,
-        updatedAt: serverTimestamp(),
-      });
-
-      if (targetProject && user && profile) {
-        const labelPl = newStatus === 'in-progress' ? 'W realizacji' : newStatus === 'completed' ? 'Zrealizowany' : 'Planowany';
-        const labelEn = newStatus === 'in-progress' ? 'In Progress' : newStatus === 'completed' ? 'Completed' : 'Planned';
-        await Promise.all(
-          (targetProject.confirmedBusinesses || []).map((bizId) =>
-            createNotification({
-              recipientId: bizId,
-              actorId: user.uid,
-              actorName: profile.organizationName || targetProject.ownerName,
-              type: 'status_changed',
-              projectId,
-              projectTitle: targetProject.title,
-              messagePl: `Status projektu „${targetProject.title}” został zmieniony na: ${labelPl}.`,
-              messageEn: `Project "${targetProject.titleEn || targetProject.title}" status changed to: ${labelEn}.`,
-            })
-          )
-        );
+      if (!user || !targetProject) return;
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'projects', projectId), { status: newStatus, updatedAt: serverTimestamp() });
+      for (const partner of new Set<string>(targetProject.confirmedBusinesses)) {
+        queueEvent(batch, 'status_changed', user.uid, partner, projectId, targetProject.title);
       }
+      await batch.commit();
 
       if (newStatus === 'completed' && profile && user && effectiveRole !== 'admin') {
         const completedCount = projects.filter((p) => p.id === projectId || p.status === 'completed').length;
@@ -377,24 +363,13 @@ export default function Dashboard() {
     }
 
     try {
-      await updateDoc(doc(db, 'projects', projectId), {
-        confirmedBusinesses: arrayUnion(businessId),
-        interestedBusinesses: arrayRemove(businessId),
-        updatedAt: serverTimestamp(),
+      if (!user || !targetProject) return;
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'projects', projectId), {
+        confirmedBusinesses: arrayUnion(businessId), interestedBusinesses: arrayRemove(businessId), updatedAt: serverTimestamp(),
       });
-
-      if (targetProject && user && profile) {
-        await createNotification({
-          recipientId: businessId,
-          actorId: user.uid,
-          actorName: profile.organizationName || targetProject.ownerName,
-          type: 'partnership_confirmed',
-          projectId,
-          projectTitle: targetProject.title,
-          messagePl: `NGO ${targetProject.ownerName} potwierdziło Twoje partnerstwo w projekcie „${targetProject.title}”!`,
-          messageEn: `${targetProject.ownerName} confirmed your partnership on "${targetProject.titleEn || targetProject.title}"!`,
-        });
-      }
+      queueEvent(batch, 'partnership_confirmed', user.uid, businessId, projectId, targetProject.title);
+      await batch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `projects/${projectId}`);
     }
@@ -419,25 +394,11 @@ export default function Dashboard() {
     }
 
     try {
-      try {
-        await deleteDoc(doc(db, 'projects', project.id, 'offers', user.uid));
-      } catch (err) {
-        console.warn('Offer delete skipped:', err);
-      }
-      await updateDoc(doc(db, 'projects', project.id), {
-        interestedBusinesses: arrayRemove(user.uid),
-        updatedAt: serverTimestamp(),
-      });
-      await createNotification({
-        recipientId: project.ownerId,
-        actorId: user.uid,
-        actorName: profile.organizationName || 'Partner Biznesowy',
-        type: 'interest_withdrawn',
-        projectId: project.id,
-        projectTitle: project.title,
-        messagePl: `${profile.organizationName || 'Firma'} wycofała zainteresowanie projektem „${project.title}”.`,
-        messageEn: `${profile.organizationName || 'A business'} withdrew interest from "${project.titleEn || project.title}".`,
-      });
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'projects', project.id, 'offers', user.uid));
+      batch.update(doc(db, 'projects', project.id), { interestedBusinesses: arrayRemove(user.uid), updatedAt: serverTimestamp() });
+      queueEvent(batch, 'interest_withdrawn', user.uid, project.ownerId, project.id, project.title);
+      await batch.commit();
       setNotice({
         type: 'info',
         text: language === 'en' ? 'Interest withdrawn.' : 'Wycofano zainteresowanie projektem.',
@@ -464,20 +425,7 @@ export default function Dashboard() {
   const handleAdminUserRoleChange = async (targetUser: UserProfile, nextRole: 'ngo' | 'business') => {
     if (!isAdmin || targetUser.role === 'admin') return;
     try {
-      await updateDoc(doc(db, 'users', targetUser.uid), {
-        role: nextRole,
-        updatedAt: serverTimestamp(),
-      });
-      await setDoc(
-        doc(db, 'organizations', targetUser.uid),
-        {
-          uid: targetUser.uid,
-          role: nextRole,
-          organizationName: targetUser.organizationName || 'Organizacja',
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
+      await saveIdentity(targetUser, { role: nextRole }, targetUser.nip ? 'pending' : 'unverified');
       setNotice({
         type: 'info',
         text:
@@ -493,25 +441,7 @@ export default function Dashboard() {
   const handleAdminVerificationChange = async (targetUser: UserProfile, nextStatus: VerificationStatus) => {
     if (!isAdmin || !user || !profile || targetUser.role === 'admin') return;
     try {
-      const userPatch: Record<string, any> = {
-        verificationStatus: nextStatus,
-        updatedAt: serverTimestamp(),
-      };
-      const orgPatch: Record<string, any> = {
-        uid: targetUser.uid,
-        role: targetUser.role,
-        organizationName: targetUser.organizationName || 'Organizacja',
-        verificationStatus: nextStatus,
-        updatedAt: serverTimestamp(),
-      };
-      if (nextStatus === 'verified') {
-        userPatch.verifiedAt = serverTimestamp();
-        orgPatch.verifiedAt = serverTimestamp();
-      }
-
-      await updateDoc(doc(db, 'users', targetUser.uid), userPatch);
-      await setDoc(doc(db, 'organizations', targetUser.uid), orgPatch, { merge: true });
-
+      await saveIdentity(targetUser, {}, nextStatus, true);
       const labelPl =
         nextStatus === 'verified'
           ? 'Zweryfikowana przez Aligo'
@@ -775,6 +705,11 @@ export default function Dashboard() {
                 <ShieldCheck className="h-3.5 w-3.5" /> Admin
               </span>
             )}
+            {!isAdmin && !isDemoMode && profile.verificationStatus !== 'verified' && (
+              <Link to="/profile" className="text-sm text-blue-700 underline">
+                {language === 'en' ? 'Verify your organization to publish projects or submit offers' : 'Zweryfikuj organizację, aby publikować projekty lub składać oferty'}
+              </Link>
+            )}
             <OrganizationMarkers profile={displayProfile} />
             {displayProfile.badges && <OrganizationBadges badges={displayProfile.badges} />}
           </div>
@@ -854,7 +789,7 @@ export default function Dashboard() {
               </Button>
             </Link>
           )}
-          {(effectiveRole === 'ngo' || effectiveRole === 'admin') && (
+          {(isAdmin || (effectiveRole === 'ngo' && profile.verificationStatus === 'verified')) && (
             <Link to="/create-project">
               <Button className="gap-2 bg-blue-600 hover:bg-blue-700 rounded-full px-6 shadow-lg shadow-blue-600/20">
                 <PlusCircle className="h-4 w-4" />
@@ -1193,7 +1128,7 @@ export default function Dashboard() {
                       project={project}
                       isOwner={true}
                       onGenerateContract={() => handleGenerateContract(project)}
-                      onOpenChat={() => setSelectedProjectForChat(project)}
+                      onOpenChat={isAdmin || project.ownerId === user.uid || project.confirmedBusinesses.includes(user.uid) ? () => setSelectedProjectForChat(project) : undefined}
                       onStatusChange={(status) => handleStatusChange(project.id!, status)}
                       onConfirmBusiness={(bizId) => handleConfirmBusiness(project.id!, bizId)}
                       interestedBusinessProfiles={interestedProfiles[project.id!]}
@@ -1287,7 +1222,7 @@ export default function Dashboard() {
                       project={project}
                       isOwner={(effectiveRole === 'ngo' && project.ownerId === user.uid) || isAdmin}
                       onGenerateContract={() => handleGenerateContract(project)}
-                      onOpenChat={() => setSelectedProjectForChat(project)}
+                      onOpenChat={isAdmin || project.ownerId === user.uid || project.confirmedBusinesses.includes(user.uid) ? () => setSelectedProjectForChat(project) : undefined}
                       onStatusChange={(status) => handleStatusChange(project.id!, status)}
                       onConfirmBusiness={(bizId) => handleConfirmBusiness(project.id!, bizId)}
                       interestedBusinessProfiles={interestedProfiles[project.id!]}
@@ -1313,7 +1248,7 @@ export default function Dashboard() {
                       ? 'You are not following any projects yet. Browse the directory to discover social initiatives.'
                       : 'Nie obserwujesz jeszcze żadnych projektów. Przejdź do bazy, aby znaleźć interesujące inicjatywy.'}
                   </p>
-                  {effectiveRole === 'ngo' ? (
+                  {effectiveRole === 'ngo' && profile.verificationStatus === 'verified' ? (
                     <div className="flex flex-wrap justify-center gap-3">
                       <Link to="/create-project">
                         <Button className="bg-blue-600 hover:bg-blue-700 rounded-full px-8">

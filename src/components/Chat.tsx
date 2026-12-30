@@ -45,6 +45,7 @@ export default function Chat({ project, onClose }: ChatProps) {
         setLoading(false);
       },
       (err) => {
+        setMessages([]);
         setLoading(false);
         handleFirestoreError(err, OperationType.LIST, `projects/${project.id}/messages`);
       }

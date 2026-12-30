@@ -1,3 +1,4 @@
+import { writeBatch } from 'firebase/firestore';
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
@@ -45,7 +46,7 @@ import { samplePartnerProfiles } from '../seed';
 import { Button } from '../components/ui/button';
 import ContractGenerator from '../components/ContractGenerator';
 import Chat from '../components/Chat';
-import { createNotification } from '../utils/notifications';
+import { queueEvent } from '../utils/notifications';
 
 const isSafeHttpUrl = (url?: string): boolean => {
   if (!url) return false;
@@ -389,10 +390,10 @@ export default function ProjectDetail() {
   const isOwner = project.ownerId === user.uid || isAdmin;
   const isInterested = Boolean(project.interestedBusinesses?.includes(user.uid));
   const isConfirmed = Boolean(project.confirmedBusinesses?.includes(user.uid));
-  const canExpressInterest = effectiveRole === 'business' && project.ownerId !== user.uid && project.status !== 'completed';
+  const canExpressInterest = (isAdmin || profile?.verificationStatus === 'verified') && effectiveRole === 'business' && project.ownerId !== user.uid && project.status !== 'completed';
   const canChat =
     (project.status === 'in-progress' || project.status === 'completed') &&
-    (isOwner || isConfirmed || isInterested);
+    (isOwner || isConfirmed);
 
   const handleSubmitOffer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -421,6 +422,7 @@ export default function ProjectDetail() {
     }
 
     try {
+      const batch = writeBatch(db);
       const offerRef = doc(db, 'projects', project.id, 'offers', user.uid);
       const existingSnap = await getDoc(offerRef);
       const offerData: Record<string, any> = {
@@ -437,29 +439,21 @@ export default function ProjectDetail() {
 
       if (existingSnap.exists()) {
         offerData.createdAt = existingSnap.data().createdAt;
-        await updateDoc(offerRef, offerData);
+        batch.update(offerRef, offerData);
       } else {
         offerData.createdAt = serverTimestamp();
-        await setDoc(offerRef, offerData);
+        batch.set(offerRef, offerData);
       }
 
       if (!isInterested) {
-        await updateDoc(doc(db, 'projects', project.id), {
+        batch.update(doc(db, 'projects', project.id), {
           interestedBusinesses: arrayUnion(user.uid),
           updatedAt: serverTimestamp(),
         });
       }
 
-      await createNotification({
-        recipientId: project.ownerId,
-        actorId: user.uid,
-        actorName: profile.organizationName || 'Partner Biznesowy',
-        type: 'interest_expressed',
-        projectId: project.id,
-        projectTitle: project.title,
-        messagePl: `${profile.organizationName || 'Firma'} zgłosiła zainteresowanie projektem „${project.title}” (oferta: ${cleanAmount.toLocaleString('pl-PL')} PLN).`,
-        messageEn: `${profile.organizationName || 'A business'} expressed interest in "${project.titleEn || project.title}" (offer: ${cleanAmount.toLocaleString('en-US')} PLN).`,
-      });
+      queueEvent(batch, 'interest_expressed', user.uid, project.ownerId, project.id, project.title);
+      await batch.commit();
 
       setNotice({
         type: 'info',
@@ -502,27 +496,11 @@ export default function ProjectDetail() {
     }
 
     try {
-      try {
-        await deleteDoc(doc(db, 'projects', project.id, 'offers', user.uid));
-      } catch (err) {
-        console.warn('Offer delete skipped:', err);
-      }
-
-      await updateDoc(doc(db, 'projects', project.id), {
-        interestedBusinesses: arrayRemove(user.uid),
-        updatedAt: serverTimestamp(),
-      });
-
-      await createNotification({
-        recipientId: project.ownerId,
-        actorId: user.uid,
-        actorName: profile.organizationName || 'Partner Biznesowy',
-        type: 'interest_withdrawn',
-        projectId: project.id,
-        projectTitle: project.title,
-        messagePl: `${profile.organizationName || 'Firma'} wycofała zainteresowanie projektem „${project.title}”.`,
-        messageEn: `${profile.organizationName || 'A business'} withdrew interest from "${project.titleEn || project.title}".`,
-      });
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'projects', project.id, 'offers', user.uid));
+      batch.update(doc(db, 'projects', project.id), { interestedBusinesses: arrayRemove(user.uid), updatedAt: serverTimestamp() });
+      queueEvent(batch, 'interest_withdrawn', user.uid, project.ownerId, project.id, project.title);
+      await batch.commit();
 
       setOfferNote('');
       setNotice({
@@ -566,22 +544,13 @@ export default function ProjectDetail() {
     }
 
     try {
-      await updateDoc(doc(db, 'projects', project.id), {
-        confirmedBusinesses: arrayUnion(bizId),
-        interestedBusinesses: arrayRemove(bizId),
-        updatedAt: serverTimestamp(),
+      if (!user || !project) return;
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'projects', project.id), {
+        confirmedBusinesses: arrayUnion(bizId), interestedBusinesses: arrayRemove(bizId), updatedAt: serverTimestamp(),
       });
-
-      await createNotification({
-        recipientId: bizId,
-        actorId: user.uid,
-        actorName: profile.organizationName || project.ownerName,
-        type: 'partnership_confirmed',
-        projectId: project.id,
-        projectTitle: project.title,
-        messagePl: `NGO ${project.ownerName} potwierdziło Twoje partnerstwo w projekcie „${project.title}”!`,
-        messageEn: `${project.ownerName} confirmed your partnership on "${project.titleEn || project.title}"!`,
-      });
+      queueEvent(batch, 'partnership_confirmed', user.uid, bizId, project.id, project.title);
+      await batch.commit();
 
       setNotice({
         type: 'info',
@@ -599,27 +568,13 @@ export default function ProjectDetail() {
       return;
     }
     try {
-      await updateDoc(doc(db, 'projects', project.id), {
-        status: nextStatus,
-        updatedAt: serverTimestamp(),
-      });
-
-      const statusTextPl = nextStatus === 'in-progress' ? 'W realizacji' : 'Zrealizowany';
-      const statusTextEn = nextStatus === 'in-progress' ? 'In Progress' : 'Completed';
-      await Promise.all(
-        (project.confirmedBusinesses || []).map((bizId) =>
-          createNotification({
-            recipientId: bizId,
-            actorId: user.uid,
-            actorName: profile.organizationName || project.ownerName,
-            type: 'status_changed',
-            projectId: project.id,
-            projectTitle: project.title,
-            messagePl: `Status projektu „${project.title}” zmieniono na: ${statusTextPl}.`,
-            messageEn: `Project "${project.titleEn || project.title}" status changed to: ${statusTextEn}.`,
-          })
-        )
-      );
+      if (!user || !project) return;
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'projects', project.id), { status: nextStatus, updatedAt: serverTimestamp() });
+      for (const partner of new Set<string>(project.confirmedBusinesses)) {
+        queueEvent(batch, 'status_changed', user.uid, partner, project.id, project.title);
+      }
+      await batch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `projects/${project.id}`);
     }
@@ -720,7 +675,7 @@ export default function ProjectDetail() {
         />
       )}
 
-      {showChatModal && <Chat project={project} onClose={() => setShowChatModal(false)} />}
+      {showChatModal && canChat && <Chat project={project} onClose={() => setShowChatModal(false)} />}
 
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <Link to="/projects">

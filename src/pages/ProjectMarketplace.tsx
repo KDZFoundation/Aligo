@@ -1,3 +1,4 @@
+import { writeBatch } from 'firebase/firestore';
 import React, { useState, useEffect } from 'react';
 import {
   collection,
@@ -21,7 +22,7 @@ import ProjectCard from '../components/ProjectCard';
 import { Search, Filter, AlertCircle, CheckCircle2, HandCoins, Send, X } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Navigate } from 'react-router-dom';
-import { createNotification } from '../utils/notifications';
+import { queueEvent } from '../utils/notifications';
 
 const CATEGORIES = ['Ekologia', 'Edukacja', 'Zdrowie', 'Kultura', 'Pomoc Społeczna', 'Inne'];
 const CATEGORY_EN: Record<string, string> = {
@@ -131,6 +132,7 @@ export default function ProjectMarketplace() {
     }
 
     try {
+      const batch = writeBatch(db);
       const offerRef = doc(db, 'projects', projectId, 'offers', user.uid);
       const existingOfferSnap = await getDoc(offerRef);
       const offerPayload: Record<string, any> = {
@@ -147,28 +149,20 @@ export default function ProjectMarketplace() {
 
       if (existingOfferSnap.exists()) {
         offerPayload.createdAt = existingOfferSnap.data().createdAt;
-        await updateDoc(offerRef, offerPayload);
+        batch.update(offerRef, offerPayload);
       } else {
         offerPayload.createdAt = serverTimestamp();
-        await setDoc(offerRef, offerPayload);
+        batch.set(offerRef, offerPayload);
       }
 
       const projectRef = doc(db, 'projects', projectId);
-      await updateDoc(projectRef, {
+      batch.update(projectRef, {
         interestedBusinesses: arrayUnion(user.uid),
         updatedAt: serverTimestamp(),
       });
 
-      await createNotification({
-        recipientId: offerModalProject.ownerId,
-        actorId: user.uid,
-        actorName: profile.organizationName || 'Partner Biznesowy',
-        type: 'interest_expressed',
-        projectId,
-        projectTitle: offerModalProject.title,
-        messagePl: `${profile.organizationName || 'Firma'} zgłosiła zainteresowanie projektem „${offerModalProject.title}” (oferta: ${cleanAmount.toLocaleString('pl-PL')} PLN).`,
-        messageEn: `${profile.organizationName || 'A business'} expressed interest in "${offerModalProject.titleEn || offerModalProject.title}" (offer: ${cleanAmount.toLocaleString('en-US')} PLN).`,
-      });
+      queueEvent(batch, 'interest_expressed', user.uid, offerModalProject.ownerId, projectId, offerModalProject.title);
+      await batch.commit();
 
       setProjects((prev) =>
         prev.map((p) =>
@@ -206,27 +200,11 @@ export default function ProjectMarketplace() {
     }
 
     try {
-      try {
-        await deleteDoc(doc(db, 'projects', projectId, 'offers', user.uid));
-      } catch (err) {
-        console.warn('Offer delete skipped:', err);
-      }
-
-      await updateDoc(doc(db, 'projects', projectId), {
-        interestedBusinesses: arrayRemove(user.uid),
-        updatedAt: serverTimestamp(),
-      });
-
-      await createNotification({
-        recipientId: project.ownerId,
-        actorId: user.uid,
-        actorName: profile.organizationName || 'Partner Biznesowy',
-        type: 'interest_withdrawn',
-        projectId,
-        projectTitle: project.title,
-        messagePl: `${profile.organizationName || 'Firma'} wycofała zainteresowanie projektem „${project.title}”.`,
-        messageEn: `${profile.organizationName || 'A business'} withdrew interest from "${project.titleEn || project.title}".`,
-      });
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'projects', projectId, 'offers', user.uid));
+      batch.update(doc(db, 'projects', projectId), { interestedBusinesses: arrayRemove(user.uid), updatedAt: serverTimestamp() });
+      queueEvent(batch, 'interest_withdrawn', user.uid, project.ownerId, projectId, project.title);
+      await batch.commit();
 
       setProjects((prev) =>
         prev.map((p) =>
@@ -443,7 +421,7 @@ export default function ProjectMarketplace() {
             const isInterested = project.interestedBusinesses?.includes(user.uid);
             const isOwnProject = project.ownerId === user.uid;
             const effectiveRole = isAdmin ? adminViewMode : profile.role;
-            const canExpressInterest = effectiveRole === 'business' && !isOwnProject;
+            const canExpressInterest = (isAdmin || profile.verificationStatus === 'verified') && effectiveRole === 'business' && !isOwnProject;
 
             return (
               <ProjectCard

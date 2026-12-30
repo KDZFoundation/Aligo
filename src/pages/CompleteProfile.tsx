@@ -1,3 +1,4 @@
+import { saveIdentity, changedIdentity } from '../utils/identity';
 import React, { useState, useEffect } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -131,16 +132,7 @@ export default function CompleteProfile() {
       return;
     }
 
-    const nextVerificationStatus =
-      profile.role === 'admin'
-        ? profile.verificationStatus || 'verified'
-        : profile.verificationStatus === 'verified'
-        ? 'verified'
-        : nipClean.length === 10
-        ? 'pending'
-        : profile.verificationStatus || 'unverified';
-
-    const sanitizedPayload = {
+    const fields = {
       nip: nipClean,
       organizationName: (formData.organizationName || '').trim().slice(0, 200),
       street: (formData.street || '').trim().slice(0, 150),
@@ -161,8 +153,11 @@ export default function CompleteProfile() {
       industry: formData.industry || [],
       communicatorConsent: Boolean(formData.communicatorConsent),
       profileType: (step === 2 ? 'extended' : profile.profileType || 'basic') as 'basic' | 'extended',
-      verificationStatus: nextVerificationStatus,
     };
+    const nextVerificationStatus = profile.role === 'admin' ? 'verified'
+      : profile.verificationStatus === 'verified' && !changedIdentity(profile, fields) ? 'verified'
+      : nipClean ? 'pending' : 'unverified';
+    const sanitizedPayload = { ...fields, verificationStatus: nextVerificationStatus } as Partial<UserProfile>;
 
     if (isDemoMode) {
       updateDemoProfile(sanitizedPayload);
@@ -172,45 +167,11 @@ export default function CompleteProfile() {
 
     setLoading(true);
     try {
-      const userDocRef = doc(db, 'users', user.uid);
-      try {
-        await updateDoc(userDocRef, {
-          ...sanitizedPayload,
-          updatedAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
-        return;
-      }
-
-      try {
-        await setDoc(
-          doc(db, 'organizations', user.uid),
-          {
-            uid: user.uid,
-            role: profile.role,
-            verificationStatus: nextVerificationStatus,
-            organizationName: sanitizedPayload.organizationName,
-            nip: sanitizedPayload.nip,
-            street: sanitizedPayload.street,
-            houseNumber: sanitizedPayload.houseNumber,
-            postalCode: sanitizedPayload.postalCode,
-            city: sanitizedPayload.city,
-            firstName: sanitizedPayload.firstName,
-            lastName: sanitizedPayload.lastName,
-            foundationDate: sanitizedPayload.foundationDate,
-            socialActivityStartDate: sanitizedPayload.socialActivityStartDate,
-            industry: sanitizedPayload.industry,
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
-      } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `organizations/${user.uid}`);
-        return;
-      }
-
+      await saveIdentity(profile, fields, nextVerificationStatus);
       navigate('/dashboard');
+    } catch (err) {
+      setError(language === 'en' ? 'Profile update failed.' : 'Nie udało się zapisać profilu.');
+      handleFirestoreError(err, OperationType.UPDATE, 'users/' + user.uid);
     } finally {
       setLoading(false);
     }

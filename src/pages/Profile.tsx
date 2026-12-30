@@ -1,3 +1,4 @@
+import { saveIdentity } from '../utils/identity';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -112,21 +113,7 @@ export default function Profile() {
     }
     setRequestingVerification(true);
     try {
-      await updateDoc(doc(db, 'users', user.uid), {
-        verificationStatus: 'pending',
-        updatedAt: serverTimestamp(),
-      });
-      await setDoc(
-        doc(db, 'organizations', user.uid),
-        {
-          uid: user.uid,
-          role: profile.role,
-          organizationName: profile.organizationName || 'Organizacja',
-          verificationStatus: 'pending',
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
+      await saveIdentity(profile, {}, 'pending');
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
     } finally {
