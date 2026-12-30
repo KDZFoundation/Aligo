@@ -1,3 +1,4 @@
+import { organizationCard } from '../utils/identity';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { motion } from 'motion/react';
@@ -226,31 +227,7 @@ export default function AdminAudit() {
     try {
       await Promise.all(
         report.syncMismatches.map(({ user: u }) => {
-          const payload: Record<string, any> = {
-            uid: u.uid,
-            role: u.role,
-            organizationName: (u.organizationName || 'Organizacja').slice(0, 200),
-            verificationStatus: u.verificationStatus || 'unverified',
-            updatedAt: serverTimestamp(),
-          };
-          if (u.nip) payload.nip = String(u.nip).slice(0, 20);
-          if (u.street) payload.street = String(u.street).slice(0, 150);
-          if (u.houseNumber) payload.houseNumber = String(u.houseNumber).slice(0, 30);
-          if (u.postalCode) payload.postalCode = String(u.postalCode).slice(0, 20);
-          if (u.city) payload.city = String(u.city).slice(0, 100);
-          if (u.firstName) payload.firstName = String(u.firstName).slice(0, 100);
-          if (u.lastName) payload.lastName = String(u.lastName).slice(0, 100);
-          if (u.foundationDate) payload.foundationDate = String(u.foundationDate).slice(0, 30);
-          if (u.socialActivityStartDate) {
-            payload.socialActivityStartDate = String(u.socialActivityStartDate).slice(0, 30);
-          }
-          if (Array.isArray(u.industry)) {
-            payload.industry = u.industry.slice(0, 20).map((s) => String(s));
-          }
-          if (u.verificationStatus === 'verified') {
-            payload.verifiedAt = u.verifiedAt || serverTimestamp();
-          }
-          return setDoc(doc(db, 'organizations', u.uid), payload, { merge: true });
+          return setDoc(doc(db, 'organizations', u.uid), organizationCard(u));
         })
       );
 

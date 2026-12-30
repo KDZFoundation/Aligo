@@ -2,11 +2,15 @@
 
 ## Data Invariants
 1. A Project must have an authenticated owner (`ownerId == request.auth.uid`) and start in `planned` status.
-2. Only project owners or confirmed/interested project participants can read or send messages in `/projects/{projectId}/messages`.
+2. Only project owners or confirmed partners or administrators can read or send messages in `/projects/{projectId}/messages`.
 3. Private user PII (`email`, `phone`, `users/{userId}`) is strictly readable and writable only by the owning user (`request.auth.uid == userId`) or verified Admin (`fundacja@d-arka.org`).
 4. Clients cannot self-assign `role: 'admin'` during registration or profile updates.
 5. Business users expressing interest in a project can only modify `interestedBusinesses` (adding or removing only their own UID) and cannot alter `confirmedBusinesses`, `status`, or `ownerId`.
 6. Completed projects (`status == 'completed'`) are locked against non-admin updates.
+
+Only verified NGOs publish and verified businesses submit offers (administrator exception). Identity and verification changes must be atomic across users and organizations. Project notifications use fixed event labels and must accompany the actual event in a batch. Only admins may issue verification notices.
+
+Run `node tests/firestore-security.mjs` after setting FIRESTORE_JAR to the emulator jar and optionally JAVA_BIN to the Java executable. The suite uses loopback port 8789 and synthetic data.
 
 ## The "Dirty Dozen" Payloads
 

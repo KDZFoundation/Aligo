@@ -55,6 +55,10 @@ export default function CreateProject() {
     return <Navigate to="/auth" />;
   }
 
+  if (profile.role !== 'admin' && (profile.role !== 'ngo' || profile.verificationStatus !== 'verified')) {
+    return <Navigate to="/profile" replace />;
+  }
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({

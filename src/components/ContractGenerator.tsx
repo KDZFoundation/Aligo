@@ -1,3 +1,4 @@
+import { writeBatch } from 'firebase/firestore';
 import React, { useRef, useState } from 'react';
 import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -6,7 +7,7 @@ import { Button } from './ui/button';
 import { CheckCircle2, FileText, Printer, Save, X } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
-import { createNotification } from '../utils/notifications';
+import { queueEvent } from '../utils/notifications';
 
 interface ContractGeneratorProps {
   project: Project;
@@ -88,36 +89,17 @@ export default function ContractGenerator({
     }
 
     try {
-      const docRef = await addDoc(collection(db, 'projects', project.id, 'contracts'), {
-        ...contractBase,
-        createdAt: serverTimestamp(),
+      const batch = writeBatch(db);
+      const docRef = doc(collection(db, 'projects', project.id, 'contracts'));
+      batch.set(docRef, { ...contractBase, createdAt: serverTimestamp() });
+      batch.update(doc(db, 'projects', project.id), {
+        contractGenerated: true, contractDate: serverTimestamp(), updatedAt: serverTimestamp(),
       });
-
+      const recipientId = user.uid === project.ownerId ? businessProfile.uid : project.ownerId;
+      queueEvent(batch, 'contract_saved', user.uid, recipientId, project.id, project.title, docRef.id);
+      await batch.commit();
       setSaved(true);
       onContractSaved?.({ ...contractBase, id: docRef.id, createdAt: new Date() });
-
-      const isConfirmedBiz = project.confirmedBusinesses?.includes(user.uid);
-      const isProjectOwner = project.ownerId === user.uid;
-      if (isProjectOwner || isConfirmedBiz || profile.role === 'admin') {
-        await updateDoc(doc(db, 'projects', project.id), {
-          contractGenerated: true,
-          contractDate: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      const recipientId = user.uid === project.ownerId ? businessProfile.uid : project.ownerId;
-      await createNotification({
-        recipientId,
-        actorId: user.uid,
-        actorName: profile.organizationName || 'Aligo Partner',
-        type: 'contract_saved',
-        projectId: project.id,
-        projectTitle: contractBase.title,
-        messagePl: `${profile.organizationName || 'Partner'} zapisał(a) umowę w historii projektu „${project.title}”.`,
-        messageEn: `${profile.organizationName || 'Partner'} saved an agreement to project history for "${project.titleEn || project.title}".`,
-      });
-
     } catch (err: any) {
       console.error('Save contract error:', err);
       setSaveError(

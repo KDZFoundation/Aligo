@@ -224,11 +224,27 @@ service cloud.firestore {
         get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
     }
 
+    function verifiedRole(role) {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return profile.role == role && profile.verificationStatus == 'verified';
+    }
+
+    // Only the reviewed identity may keep its badge. Both copies must agree.
+    function alignedIdentity(uid, other) {
+      let data = incoming();
+      let keys = ['role','organizationName','nip','street','houseNumber','postalCode','city','firstName','lastName'];
+      let peer = getAfter(/databases/$(database)/documents/$(other)/$(uid)).data;
+      return data.get('verificationStatus','unverified') == peer.get('verificationStatus','unverified') &&
+        !data.diff(peer).affectedKeys().hasAny(keys) &&
+        (data.get('verificationStatus','') != 'verified' ||
+          (isAdmin() || !data.diff(existing()).affectedKeys().hasAny(keys))) &&
+        (data.get('verificationStatus','') == 'verified' || !('verifiedAt' in data));
+    }
+
     function isProjectParticipant(projectId) {
       let proj = get(/databases/$(database)/documents/projects/$(projectId)).data;
       return isSignedIn() && (
         proj.ownerId == request.auth.uid ||
-        request.auth.uid in proj.interestedBusinesses ||
         request.auth.uid in proj.confirmedBusinesses
       );
     }
@@ -268,6 +284,7 @@ service cloud.firestore {
                     (isOwner(userId) || isAdmin()) &&
                     isValidUser(incoming()) &&
                     incoming().uid == existing().uid &&
+                    alignedIdentity(userId, 'organizations') &&
                     (('createdAt' in existing() && existing().createdAt is timestamp && incoming().createdAt == existing().createdAt) ||
                      ((!('createdAt' in existing()) || !(existing().createdAt is timestamp)) && incoming().createdAt == request.time)) &&
                     incoming().updatedAt == request.time && (
@@ -281,7 +298,7 @@ service cloud.firestore {
                           'firstName', 'lastName', 'phone',
                           'completedProjectsCount', 'ongoingProjectsCount', 'platformProjectsCount',
                           'foundationDate', 'socialActivityStartDate', 'industry',
-                          'communicatorConsent', 'badges', 'updatedAt'
+                          'communicatorConsent', 'badges', 'verifiedAt', 'updatedAt'
                         ])
                       )
                     );
@@ -298,6 +315,7 @@ service cloud.firestore {
                     isValidId(orgId) &&
                     (isOwner(orgId) || isAdmin()) &&
                     isValidOrganization(incoming()) &&
+                    alignedIdentity(orgId, 'users') &&
                     incoming().uid == orgId &&
                     (incoming().role in ['ngo', 'business'] || (isAdmin() && incoming().role == 'admin')) &&
                     (isAdmin() || isNonAdminVerificationAllowed()) &&
@@ -308,6 +326,7 @@ service cloud.firestore {
                     (isOwner(orgId) || isAdmin()) &&
                     isValidOrganization(incoming()) &&
                     incoming().uid == existing().uid &&
+                    alignedIdentity(orgId, 'users') &&
                     incoming().updatedAt == request.time && (
                       isAdmin() || (
                         incoming().role in ['ngo', 'business'] &&
@@ -317,7 +336,7 @@ service cloud.firestore {
                           'role', 'verificationStatus', 'organizationName', 'nip',
                           'street', 'houseNumber', 'postalCode', 'city',
                           'firstName', 'lastName', 'foundationDate',
-                          'socialActivityStartDate', 'industry', 'updatedAt'
+                          'socialActivityStartDate', 'industry', 'verifiedAt', 'updatedAt'
                         ])
                       )
                     );
@@ -339,6 +358,10 @@ service cloud.firestore {
                     isValidId(projectId) &&
                     isValidProject(incoming()) &&
                     incoming().ownerId == request.auth.uid &&
+                    (isAdmin() || verifiedRole('ngo')) &&
+                    incoming().ownerName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationName &&
+                    incoming().interestedBusinesses.size() == 0 &&
+                    incoming().confirmedBusinesses.size() == 0 &&
                     incoming().status == 'planned' &&
                     incoming().createdAt == request.time;
 
@@ -354,6 +377,8 @@ service cloud.firestore {
                       (
                         isOwner(existing().ownerId) &&
                         existing().status != 'completed' &&
+                        existing().interestedBusinesses.hasAll(incoming().interestedBusinesses) &&
+                        existing().confirmedBusinesses.concat(existing().interestedBusinesses).hasAll(incoming().confirmedBusinesses) &&
                         incoming().diff(existing()).affectedKeys().hasOnly([
                           'title', 'titleEn', 'assumptions', 'assumptionsEn', 'effect', 'effectEn',
                           'deadline', 'status', 'category', 'categoryEn', 'contributionValue',
@@ -372,7 +397,8 @@ service cloud.firestore {
                       (
                         existing().status in ['planned', 'in-progress'] &&
                         incoming().diff(existing()).affectedKeys().hasOnly(['interestedBusinesses', 'updatedAt']) &&
-                        isSelfInterestToggle()
+                        isSelfInterestToggle() &&
+                        (request.auth.uid in existing().interestedBusinesses || verifiedRole('business'))
                       )
                     );
 
@@ -381,7 +407,7 @@ service cloud.firestore {
       // Master-gated project chat subcollection
       match /messages/{messageId} {
         allow get: if isSignedIn() && isValidId(projectId) && isValidId(messageId) && (isProjectParticipant(projectId) || isAdmin());
-        allow list: if isSignedIn() && (resource.data.senderId == request.auth.uid || isProjectParticipant(projectId) || isAdmin());
+        allow list: if isSignedIn() && (isProjectParticipant(projectId) || isAdmin());
 
         allow create: if isVerifiedUser() &&
                       isValidId(projectId) &&
@@ -407,6 +433,10 @@ service cloud.firestore {
                       isOwner(businessId) &&
                       exists(/databases/$(database)/documents/projects/$(projectId)) &&
                       isValidProjectOffer(incoming()) &&
+                      (isAdmin() || (verifiedRole('business') &&
+                        incoming().businessName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationName &&
+                        get(/databases/$(database)/documents/projects/$(projectId)).data.status != 'completed' &&
+                        !isProjectOwner(projectId))) &&
                       incoming().projectId == projectId &&
                       incoming().businessId == request.auth.uid &&
                       incoming().createdAt == request.time &&
@@ -417,6 +447,10 @@ service cloud.firestore {
                       isValidId(businessId) &&
                       (isOwner(businessId) || isAdmin()) &&
                       isValidProjectOffer(incoming()) &&
+                      (isAdmin() || (verifiedRole('business') &&
+                        incoming().businessName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationName &&
+                        get(/databases/$(database)/documents/projects/$(projectId)).data.status != 'completed' &&
+                        !isProjectOwner(projectId))) &&
                       incoming().projectId == existing().projectId &&
                       incoming().businessId == existing().businessId &&
                       incoming().createdAt == existing().createdAt &&
@@ -469,6 +503,34 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(inquiryId);
     }
 
+    function newContractEvent(n, id) {
+      let ref = /databases/$(database)/documents/projects/$(n.projectId)/contracts/$(id);
+      let c = getAfter(ref).data;
+      return !exists(ref) && c.generatedBy == request.auth.uid &&
+        n.recipientId == (c.ngoId == request.auth.uid ? c.businessId : c.ngoId);
+    }
+
+    function projectEvent(n, id) {
+      let ref = /databases/$(database)/documents/projects/$(n.projectId);
+      let before = get(ref).data;
+      let after = getAfter(ref).data;
+      let uid = request.auth.uid;
+      let owner = before.ownerId == uid || isAdmin();
+      return n.projectTitle == after.title && n.actorName == 'Aligo' &&
+        n.messagePl == n.type && n.messageEn == n.type &&
+        ((n.type == 'contract_saved' && newContractEvent(n,id)) ||
+         (n.type == 'status_changed' && owner && before.status != after.status &&
+           n.recipientId in after.confirmedBusinesses) ||
+         (n.type == 'partnership_confirmed' && owner &&
+           !(n.recipientId in before.confirmedBusinesses) && n.recipientId in after.confirmedBusinesses) ||
+         (n.recipientId == before.ownerId && (
+           (n.type == 'interest_expressed' && uid in after.interestedBusinesses &&
+            getAfter(/databases/$(database)/documents/projects/$(n.projectId)/offers/$(uid)).data.updatedAt == request.time) ||
+           (n.type == 'interest_withdrawn' && uid in before.interestedBusinesses &&
+            !(uid in after.interestedBusinesses) && !(uid in after.confirmedBusinesses))
+         )));
+    }
+
     // In-app partnership and verification notifications
     match /notifications/{notificationId} {
       allow get: if isSignedIn() && isValidId(notificationId) && (isOwner(existing().recipientId) || isAdmin());
@@ -478,6 +540,8 @@ service cloud.firestore {
                     isValidId(notificationId) &&
                     isValidNotification(incoming()) &&
                     incoming().actorId == request.auth.uid &&
+                    (incoming().type == 'verification_updated' ? isAdmin() :
+                      (isValidId(incoming().projectId) && projectEvent(incoming(),notificationId))) &&
                     incoming().read == false &&
                     incoming().createdAt == request.time;
 

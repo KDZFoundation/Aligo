@@ -1,3 +1,4 @@
+import { notificationText } from '../utils/notifications';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { collection, deleteDoc, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
@@ -255,7 +256,7 @@ export default function Layout() {
                             >
                               <div className="space-y-1 min-w-0">
                                 <p className={`text-xs leading-relaxed ${!n.read ? 'font-semibold text-slate-900' : 'text-slate-600'}`}>
-                                  {language === 'en' ? n.messageEn : n.messagePl}
+                                  {notificationText(n, language)}
                                 </p>
                                 <p className="text-[11px] text-slate-400">{formatNotifDate(n.createdAt)}</p>
                               </div>

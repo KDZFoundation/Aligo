@@ -1,3 +1,5 @@
+import { writeBatch } from 'firebase/firestore';
+import { saveIdentity, organizationCard, changedIdentity } from '../utils/identity';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut, User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
@@ -117,28 +119,12 @@ export const ensureUserProfile = async (
       };
 
       try {
-        await setDoc(userDocRef, newUserPayload);
+        const batch = writeBatch(db);
+        batch.set(userDocRef, newUserPayload);
+        batch.set(orgDocRef, organizationCard(newUserPayload as unknown as UserProfile));
+        await batch.commit();
       } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, `users/${firebaseUser.uid}`);
-        throw err;
-      }
-
-      try {
-        await setDoc(orgDocRef, {
-          uid: firebaseUser.uid,
-          role: targetRole,
-          organizationName: orgName,
-          nip: '',
-          street: '',
-          houseNumber: '',
-          postalCode: '',
-          city: '',
-          firstName,
-          lastName,
-          updatedAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `organizations/${firebaseUser.uid}`);
+        handleFirestoreError(err, OperationType.CREATE, 'users/' + firebaseUser.uid);
         throw err;
       }
 
@@ -213,17 +199,22 @@ export const ensureUserProfile = async (
       }
 
       try {
-        await setDoc(userDocRef, normalizedDoc);
+        if (changedIdentity(existingData as UserProfile, normalizedDoc)) {
+          normalizedDoc.verificationStatus = 'pending';
+        }
+        if (normalizedDoc.verificationStatus !== 'verified') delete normalizedDoc.verifiedAt;
+        const batch = writeBatch(db);
+        batch.set(userDocRef, normalizedDoc);
+        batch.set(orgDocRef, organizationCard(normalizedDoc));
+        await batch.commit();
+        Object.assign(existingData, normalizedDoc);
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, `users/${firebaseUser.uid}`);
         throw err;
       }
     } else if (needsAdminPromotion) {
       try {
-        await updateDoc(userDocRef, {
-          role: 'admin',
-          updatedAt: serverTimestamp(),
-        });
+        await saveIdentity(existingData as UserProfile, {role:'admin'}, 'verified', true);
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, `users/${firebaseUser.uid}`);
         throw err;
@@ -233,19 +224,7 @@ export const ensureUserProfile = async (
     try {
       const orgSnap = await getDoc(orgDocRef);
       if (!orgSnap.exists() || (isDesignatedAdmin && orgSnap.data()?.role !== 'admin')) {
-        await setDoc(orgDocRef, {
-          uid: firebaseUser.uid,
-          role: effectiveRole,
-          organizationName: String(existingData.organizationName || firebaseUser.displayName || 'Organizacja').slice(0, 200),
-          nip: String(existingData.nip || '').slice(0, 20),
-          street: String(existingData.street || '').slice(0, 150),
-          houseNumber: String(existingData.houseNumber || existingData.buildingNumber || '').slice(0, 30),
-          postalCode: String(existingData.postalCode || existingData.zipCode || '').slice(0, 20),
-          city: String(existingData.city || '').slice(0, 100),
-          firstName: String(existingData.firstName || existingData.contactFirstName || '').slice(0, 100),
-          lastName: String(existingData.lastName || existingData.contactLastName || '').slice(0, 100),
-          updatedAt: serverTimestamp(),
-        });
+        await setDoc(orgDocRef, organizationCard({ ...existingData, uid: firebaseUser.uid, role: effectiveRole }));
       }
     } catch (err) {
       console.warn('Organization card sync warning:', err);
@@ -585,32 +564,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    const userDocRef = doc(db, 'users', user.uid);
-    const orgDocRef = doc(db, 'organizations', user.uid);
-    try {
-      await updateDoc(userDocRef, {
-        role,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
-      return;
-    }
-
-    try {
-      await setDoc(
-        orgDocRef,
-        {
-          uid: user.uid,
-          role,
-          organizationName: profile.organizationName || 'Organizacja',
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `organizations/${user.uid}`);
-    }
+    if (role === profile.role) return;
+    await saveIdentity(profile, { role }, profile.nip ? 'pending' : 'unverified');
   };
 
   const updateDemoProfile = (updates: Partial<UserProfile>) => {
